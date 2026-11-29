@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-29
+
+### Version: 1.0.17
+
+- **Fix**
+  - Download, hashing and verification progress now appears at every log level and fits on one terminal row. Narrow terminals show the percentage and omit the optional MiB counts. Transfers with an unknown total show the MiB received.
+- **Changed files**
+  - core/download_manager/manager.py
+  - core/logger.py
+  - pyproject.toml
+
 ## 2026-11-23
 
 ### Version: 1.0.16

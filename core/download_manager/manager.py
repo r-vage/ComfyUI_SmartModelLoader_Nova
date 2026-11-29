@@ -962,12 +962,15 @@ class DownloadQueueManager:
             log.info(_LOG_PREFIX, f"{filename}: download cancelled")
         elif state in {"transferring", "hashing", "verifying"}:
             label = {"transferring": "Downloading", "hashing": "Hashing", "verifying": "Verifying"}[state]
-            amount = f"{processed / (1024 * 1024):.1f} MiB"
+            processed_mib = processed / (1024 * 1024)
+            status = f"{processed_mib:.1f} MiB"
+            detail = ""
             if total:
-                amount = f"{percent}% ({processed / (1024 * 1024):.1f}/{total / (1024 * 1024):.1f} MiB)"
-            log.debug_progress(_LOG_PREFIX, f"{label} {filename}: {amount}")
+                status = f"{percent}%"
+                detail = f"({processed_mib:.1f}/{total / (1024 * 1024):.1f} MiB)"
+            log.progress(f"{label} {filename}", status, detail)
         elif state in _ACTIVE_STATES:
-            log.debug_progress(_LOG_PREFIX, f"{filename}: {state}")
+            log.debug_progress(_LOG_PREFIX, filename, state)
         else:
             log.debug(_LOG_PREFIX, f"{filename}: {state}")
 

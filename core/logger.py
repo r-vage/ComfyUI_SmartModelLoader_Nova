@@ -21,9 +21,13 @@
 #     debug   - Everything
 
 import json
+import os
+import shutil
 import sys
 import threading
 from pathlib import Path
+
+from tqdm.utils import disp_len, disp_trim
 
 # =============================================================================
 # cstr - Colored String Class
@@ -214,6 +218,33 @@ def _notify_execution(prefix: str, message: str, severity: str, notify: bool | s
         return
 
 
+def _progress_columns(stream) -> int:
+    # ComfyUI-Manager forwards fileno() even though its isatty() returns False.
+    try:
+        columns = os.get_terminal_size(stream.fileno()).columns
+    except (AttributeError, OSError, TypeError, ValueError):
+        columns = 0
+    # Leave the last column free to avoid terminal auto-wrap.
+    return max(0, (columns or shutil.get_terminal_size().columns) - 1)
+
+
+def _fit_progress_line(message: str, status: str, detail: str, width: int) -> str:
+    suffix = f": {status}" if status else ""
+    line = message + suffix
+    if detail:
+        detailed = cstr(f"{line} {detail}").msg
+        if disp_len(detailed) <= width:
+            return detailed
+    for candidate in (cstr(line).msg, line):
+        if disp_len(candidate) <= width:
+            return candidate
+    # Keep the percentage (or transferred MiB for an unknown total) visible.
+    remaining = width - disp_len(suffix) - 1
+    if remaining > 0:
+        return f"{disp_trim(message, remaining)}…{suffix}"
+    return disp_trim(status or message, width)
+
+
 class SmartModelLoaderLogger:
     # Centralized logger with log level filtering.
 
@@ -239,24 +270,30 @@ class SmartModelLoaderLogger:
             self.finish_progress()
             message.print()
 
-    def debug_progress(self, prefix: str, message: str):
+    def progress(self, message: str, status: str = "", detail: str = ""):
         # ComfyUI's console capture recognizes CR updates even on piped stdout.
         with self._output_lock:
-            if not is_debug_enabled():
-                self.finish_progress()
-                return
             stream = sys.stdout
             if stream is not self._progress_stream:
                 self.finish_progress()
-            label = f"[DEBUG {prefix}]" if prefix.strip() else "[DEBUG]"
-            rendered = cstr(f"{label} {message}").msg
-            padding = " " * max(0, self._progress_width - len(rendered))
+            columns = _progress_columns(stream)
+            rendered = _fit_progress_line(message, status, detail, columns)
+            width = disp_len(rendered)
+            padding = " " * max(0, min(columns, self._progress_width) - width)
             # The first write starts a new entry; later writes replace it.
             start = "\r" if self._progress_stream is stream else ""
             stream.write(f"{start}{rendered}{padding}")
             stream.flush()
             self._progress_stream = stream
-            self._progress_width = len(rendered)
+            self._progress_width = width
+
+    def debug_progress(self, prefix: str, message: str, status: str = ""):
+        with self._output_lock:
+            if not is_debug_enabled():
+                self.finish_progress()
+                return
+            label = f"[DEBUG {prefix}]" if prefix.strip() else "[DEBUG]"
+            self.progress(f"{label} {message}", status)
 
     def _reload_config(self):
         # Force reload of log level from config file (called when config changes).
