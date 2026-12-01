@@ -211,7 +211,8 @@ def _close_transfer_window(
         return transfer.cancel_requested.is_set()
 
 
-def _validate_public_url(url: str) -> None:
+def _validate_public_url(url: str) -> bool:
+    """Validate all resolved addresses and report whether both IP families are available."""
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise ValueError("Only absolute HTTP/HTTPS download URLs are supported")
@@ -227,17 +228,29 @@ def _validate_public_url(url: str) -> None:
         ip = ipaddress.ip_address(address[4][0].split("%", 1)[0])
         if not ip.is_global:
             raise ValueError("Download hostname resolves to a non-public address")
+    return {socket.AF_INET, socket.AF_INET6}.issubset({address[0] for address in addresses})
 
 
-def _request_json(url: str, api_key: str | None) -> dict[str, Any]:
-    _validate_public_url(url)
-    with requests.get(
-        url,
-        headers=_auth_headers(api_key),
-        timeout=(10, 30),
-        allow_redirects=False,
-        stream=True,
-    ) as response:
+def _get_civitai_metadata(
+    url: str, headers: dict[str, str], session: requests.Session | None,
+) -> requests.Response:
+    dual_stack = _validate_public_url(url)
+    get = session.get if session is not None else requests.get
+    options = {"headers": headers, "allow_redirects": False, "stream": True}
+    if dual_stack:
+        # Requests tries the DNS addresses in order. A VPN may advertise an unreachable family.
+        try:
+            return get(url, timeout=(1, 30), **options)
+        except requests.Timeout:
+            # A slow TCP or TLS handshake can need the original connection allowance.
+            _validate_public_url(url)
+    return get(url, timeout=(10, 30), **options)
+
+
+def _request_json(
+    url: str, api_key: str | None, session: requests.Session | None = None,
+) -> dict[str, Any]:
+    with _get_civitai_metadata(url, _auth_headers(api_key), session) as response:
         response.raise_for_status()
         if response.is_redirect or response.is_permanent_redirect:
             raise ValueError("CivitAI metadata endpoint returned an unexpected redirect")
@@ -262,18 +275,22 @@ def _request_json(url: str, api_key: str | None) -> dict[str, Any]:
     return payload
 
 
-def get_model_version(version_id: int, api_key: str | None) -> dict[str, Any]:
+def get_model_version(
+    version_id: int, api_key: str | None, session: requests.Session | None = None,
+) -> dict[str, Any]:
     if isinstance(version_id, bool) or not isinstance(version_id, int) or version_id <= 0:
         raise TypeError("Invalid CivitAI model-version identity")
-    return _request_json(f"{_BASE_URL}/api/v1/model-versions/{version_id}", api_key)
+    return _request_json(f"{_BASE_URL}/api/v1/model-versions/{version_id}", api_key, session)
 
 
-def get_model_version_by_hash(sha256: str, api_key: str | None) -> dict[str, Any] | None:
+def get_model_version_by_hash(
+    sha256: str, api_key: str | None, session: requests.Session | None = None,
+) -> dict[str, Any] | None:
     if not _valid_sha(sha256):
         return None
     url = f"{_BASE_URL}/api/v1/model-versions/by-hash/{sha256.strip().upper()}"
     try:
-        return _request_json(url, api_key)
+        return _request_json(url, api_key, session)
     except requests.HTTPError as error:
         if error.response is not None and error.response.status_code == 404:
             return None
@@ -284,20 +301,14 @@ def _request_model_page_payload(
     model_id: int,
     version_id: int,
     api_key: str | None,
+    session: requests.Session | None = None,
 ) -> dict[str, Any]:
     current_url = f"{_BASE_URL}/models/{model_id}?modelVersionId={version_id}"
     headers = _auth_headers(api_key)
     headers["Accept"] = "text/html"
     content = None
     for redirect_count in range(MAX_MODEL_PAGE_REDIRECTS + 1):
-        _validate_public_url(current_url)
-        with requests.get(
-            current_url,
-            headers=headers,
-            timeout=(10, 30),
-            allow_redirects=False,
-            stream=True,
-        ) as response:
+        with _get_civitai_metadata(current_url, headers, session) as response:
             response.raise_for_status()
             if response.is_redirect or response.is_permanent_redirect:
                 if redirect_count >= MAX_MODEL_PAGE_REDIRECTS:
@@ -373,6 +384,7 @@ def _preferred_filename_from_public_api(
     expected_sha256: str,
     source_filename: str,
     api_key: str | None,
+    session: requests.Session | None = None,
 ) -> str | None:
     # Unlike REST version.files[].name, the public mini endpoint retains the
     # uploaded filename. Pin the file: its default can select another precision.
@@ -382,6 +394,7 @@ def _preferred_filename_from_public_api(
         payload = _request_json(
             f"{_BASE_URL}/api/v1/model-versions/mini/{version_id}?modelFileId={file_id}",
             api_key,
+            session,
         )
     except (OSError, TypeError, ValueError, requests.RequestException) as error:
         log.debug(_LOG_PREFIX, f"Public filename lookup unavailable: {type(error).__name__}")
@@ -636,6 +649,7 @@ def _precision_aware_filename(
 def resolve_civitai_version_filenames(
     version: dict[str, Any],
     api_key: str | None,
+    session: requests.Session | None = None,
 ) -> dict[int, str]:
     # Reuse one bounded model-page lookup, with exact-file public metadata as fallback.
     version_id = _integer(version.get("id"), "model-version identity")
@@ -646,7 +660,7 @@ def resolve_civitai_version_filenames(
     all_files = [item for item in files if isinstance(item, dict)]
     page_payload = None
     try:
-        page_payload = _request_model_page_payload(model_id, version_id, api_key)
+        page_payload = _request_model_page_payload(model_id, version_id, api_key, session)
     except (OSError, TypeError, ValueError, requests.RequestException) as error:
         log.debug(
             _LOG_PREFIX,
@@ -684,6 +698,7 @@ def resolve_civitai_version_filenames(
                     expected_sha256=digest,
                     source_filename=source_filename,
                     api_key=api_key,
+                    session=session,
                 )
         except (TypeError, ValueError):
             preferred = None

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-01
+
+### Version: 1.0.18
+
+- **Fix**
+  - Get File List reuses its CivitAI connection for version and filename lookups. When a VPN or network advertises an unreachable IP family, metadata requests try the next address sooner and keep the longer timeout available for slow connections.
+- **Changed files**
+  - core/download_manager/providers.py
+  - core/model_loader/acquisition.py
+  - pyproject.toml
+
 ## 2026-11-29
 
 ### Version: 1.0.17

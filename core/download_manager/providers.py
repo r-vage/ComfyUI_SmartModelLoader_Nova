@@ -9,6 +9,7 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 import folder_paths  # type: ignore
+import requests
 
 from ..civitai_client import (
     get_model_version,
@@ -274,14 +275,15 @@ def _decorate_row(row: dict[str, Any]) -> dict[str, Any]:
     return row
 
 
-def _parse_civitai_locator(locator: str) -> tuple[dict[str, Any], dict[str, int | str] | None]:
+def _parse_civitai_locator(
+    locator: str, api_key: str | None, session: requests.Session,
+) -> tuple[dict[str, Any], dict[str, int | str] | None]:
     locator = locator.strip()
-    api_key = get_config_value("civitai_api_key", "") or None
     parsed_air = parse_air(locator)
     if parsed_air:
-        return get_model_version(int(parsed_air["version_id"]), api_key), parsed_air
+        return get_model_version(int(parsed_air["version_id"]), api_key, session), parsed_air
     if _SHA256_RE.fullmatch(locator):
-        version = get_model_version_by_hash(locator, api_key)
+        version = get_model_version_by_hash(locator, api_key, session)
         if version is None:
             raise ValueError("CivitAI did not find that SHA-256")
         return version, {"sha256": locator.casefold()}
@@ -325,33 +327,32 @@ def _parse_civitai_locator(locator: str) -> tuple[dict[str, Any], dict[str, int 
     if version_id is None:
         raise ValueError("CivitAI URL must identify one model version")
     selected["version_id"] = version_id
-    return get_model_version(version_id, api_key), selected
+    return get_model_version(version_id, api_key, session), selected
 
 
 def inspect_civitai(locator: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    version, selected = _parse_civitai_locator(locator)
-    version_id = int(version.get("id") or 0)
-    if version_id <= 0:
-        raise ValueError("CivitAI response omitted the model-version identity")
-    canonical_air = version.get("air")
-    parsed_canonical = parse_air(canonical_air) if isinstance(canonical_air, str) else None
-    model_id = int(version.get("modelId") or (parsed_canonical or {}).get("model_id") or 0)
-    if model_id <= 0:
-        raise ValueError("CivitAI response omitted the model identity")
-    if selected and selected.get("version_id") not in {None, version_id}:
-        raise ValueError("CivitAI locator does not match the returned version")
-    if selected and selected.get("model_id") not in {None, model_id}:
-        raise ValueError("CivitAI model URL does not match the returned version")
+    api_key = get_config_value("civitai_api_key", "") or None
+    with requests.Session() as session:
+        version, selected = _parse_civitai_locator(locator, api_key, session)
+        version_id = int(version.get("id") or 0)
+        if version_id <= 0:
+            raise ValueError("CivitAI response omitted the model-version identity")
+        canonical_air = version.get("air")
+        parsed_canonical = parse_air(canonical_air) if isinstance(canonical_air, str) else None
+        model_id = int(version.get("modelId") or (parsed_canonical or {}).get("model_id") or 0)
+        if model_id <= 0:
+            raise ValueError("CivitAI response omitted the model identity")
+        if selected and selected.get("version_id") not in {None, version_id}:
+            raise ValueError("CivitAI locator does not match the returned version")
+        if selected and selected.get("model_id") not in {None, model_id}:
+            raise ValueError("CivitAI model URL does not match the returned version")
+        files = version.get("files")
+        if not isinstance(files, list):
+            raise TypeError("CivitAI response omitted its file list")
+        suggested_filenames = resolve_civitai_version_filenames(version, api_key, session)
     base_air = canonical_air if isinstance(canonical_air, str) and parse_air(canonical_air) else None
     if base_air and "+" in base_air:
         base_air = base_air.rsplit("+", 1)[0]
-    files = version.get("files")
-    if not isinstance(files, list):
-        raise TypeError("CivitAI response omitted its file list")
-    suggested_filenames = resolve_civitai_version_filenames(
-        version,
-        get_config_value("civitai_api_key", "") or None,
-    )
     rows: list[dict[str, Any]] = []
     matched_hash = selected.get("sha256") if selected else None
     for file_data in files:
