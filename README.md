@@ -28,7 +28,7 @@ widgets for subgraphs. Connect **settings → pipe_opt**, then promote the contr
 you need. See [native settings for subgraphs](Readme/Smart_Loaders.md#native-settings-for-subgraphs).
 
 
-[![ComfyUI tested on 0.38.0](https://img.shields.io/badge/ComfyUI-tested%200.42.1-orange)](https://github.com/comfyanonymous/ComfyUI)
+[![ComfyUI tested on 0.38.0](https://img.shields.io/badge/ComfyUI-tested%200.47.0-orange)](https://github.com/comfyanonymous/ComfyUI)
 [![Platform](https://img.shields.io/badge/tested-Linux%20Mint%2022.3-blue)](https://linuxmint.com/)
 [![GPU](https://img.shields.io/badge/tested-RTX%204070%20Ti%20SUPER%20(SM89)-76b900)](https://www.nvidia.com/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green)](LICENSE)
