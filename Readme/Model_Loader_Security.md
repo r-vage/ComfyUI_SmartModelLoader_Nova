@@ -13,7 +13,7 @@ subdirectories, and unsupported formats are rejected before backend loading.
 
 Safetensors (`.safetensors` and `.sft`) are accepted; GGUF is supported for the
 diffusion-model and text-encoder paths. Pickle-capable `.ckpt`, `.pt`, `.pth` and
-`.bin` model files are denied by default. The administrator's **SML2 → General →
+`.bin` model files are denied by default. The administrator's **Smart Model Loader Nova → General →
 Allow Legacy Model Formats** setting permits those legacy loading formats. It
 is private configuration, never a workflow or preset setting, and does not make
 an untrusted pickle file safe. Download Manager has additional category-specific

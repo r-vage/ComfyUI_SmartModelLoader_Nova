@@ -4,7 +4,7 @@ import { initializeNodeDesign } from './smart-model-loader-design.js';
 
 const PREFIX = '/smart-model-loader-v2/config';
 const TOKEN_MASK = '••••••••';
-const CATEGORY = ['SML2', 'General'];
+const CATEGORY = ['Smart Model Loader Nova', 'General'];
 
 async function update(values) {
     try {

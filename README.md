@@ -6,13 +6,14 @@ option bars in classic canvas and Nodes 2.0.
 The design is adapted from DaSiWa, using dynamic controls to reduce widget and
 layout overhead.
 
-Choose **Settings → SML2 → Appearance → Node design** for Neutral (default), Jade,
+Choose **Settings → Smart Model Loader Nova → Appearance → Node design** for Neutral (default), Jade,
 Ocean, Amethyst, Amber or a custom JSON theme. Jade, Ocean, Amethyst and Amber
 share a dark background with different control colors; Neutral keeps its lighter
 gray background. **Neutral Jade, Neutral Ocean, Neutral Amethyst and Neutral
 Amber** combine that lighter background and title with colored controls. The selection covers
 shared panels and Download Manager, saves in `config.json` and loads on startup.
 See [Node designs](Readme/Node_Design.md) for theme creation, reload and background precedence.
+Enable **Recolor manually colored nodes** in Appearance to include custom node titles and backgrounds. Eclipse Nova can link this preference and the selected theme across installed packs.
 Bundled themes are extracted once from `.defaults/themes/` into the user-owned
 `themes/` folder. Updates preserve edits and deletions.
 
@@ -136,7 +137,7 @@ python -m pip install -r requirements.txt
 ```
 
 Restart ComfyUI, then open **Add Node → Smart Model Loader Nova**. Settings appear
-under **SML2 → General** and **SML2 → Appearance**, using `SML2.*` IDs.
+under **Smart Model Loader Nova** in the **General** and **Appearance** sections, using `SML2.*` IDs.
 
 Run the install command with ComfyUI's own Python environment. The requirements
 include `gguf>=0.13.0,<0.20` for the bundled GGUF loader, `packaging` for its

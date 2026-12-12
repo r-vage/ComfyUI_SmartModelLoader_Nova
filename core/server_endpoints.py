@@ -929,6 +929,7 @@ class StandaloneConfigEndpoints:
             return web.json_response(
                 {
                     "log_level": get_config_value("log_level", "warning"),
+                    "theme_manual_colors": get_config_value("theme_manual_colors", False) is True,
                     "node_design": node_design if valid_design_id(node_design) else "neutral",
                     "allow_legacy_model_formats": get_config_value(
                         "allow_legacy_model_formats", False,
@@ -951,6 +952,7 @@ class StandaloneConfigEndpoints:
             allowed = {
                 "log_level",
                 "node_design",
+                "theme_manual_colors",
                 "allow_legacy_model_formats",
                 "civitai_api_key",
                 "hf_token",
@@ -972,7 +974,7 @@ class StandaloneConfigEndpoints:
                         return web.json_response(
                             {"success": False, "error": "Invalid node design"}, status=400,
                         )
-                elif key == "allow_legacy_model_formats":
+                elif key in {"allow_legacy_model_formats", "theme_manual_colors"}:
                     if not isinstance(value, bool):
                         return web.json_response(
                             {"success": False, "error": f"{key} must be boolean"},

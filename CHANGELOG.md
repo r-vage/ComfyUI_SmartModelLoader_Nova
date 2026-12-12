@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-12
+
+### Version: 1.0.19
+
+- **Feat**
+  - Choose whether themes recolor manually colored node titles and backgrounds. Turning the option off restores those colors. Eclipse Nova can link this preference with the theme.
+  - New loader nodes use the selected theme’s Loader title. Linked packs pick up title color edits from Eclipse Nova.
+  - Rename the ComfyUI settings tab to Smart Model Loader Nova. Existing General and Appearance preferences carry over.
+- **Changed files**
+  - .defaults/config.json.example
+  - core/config_store.py, core/server_endpoints.py
+  - js/node-design-theme.js, js/smart-model-loader-design.js, js/smart-model-loader-settings.js
+  - pyproject.toml
+
 ## 2026-12-01
 
 ### Version: 1.0.18

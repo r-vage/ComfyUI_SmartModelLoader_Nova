@@ -1,6 +1,6 @@
 # Node designs
 
-Choose **Settings → SML2 → Appearance → Node design**. The setting belongs
+Choose **Settings → Smart Model Loader Nova → Appearance → Node design**. The setting belongs
 only to this repository and works in classic canvas and Nodes 2.0. Neutral is
 the default for new installations; existing saved theme choices are preserved.
 
@@ -16,23 +16,25 @@ the default for new installations; existing saved theme choices are preserved.
 | Neutral Amethyst | RGB 58,58,58 (`#3a3a3a`) | Purple accents and glow |
 | Neutral Amber | RGB 58,58,58 (`#3a3a3a`) | Warm yellow-gold accents and glow |
 
-The Neutral color variants use Neutral’s node background and automatic title
+The Neutral color variants use Neutral’s node background and default title
 (`#4e4e4e`) with the original palette’s controls and selection styling. All
-three Nova packs include the same variants, so Eclipse’s **Link Nova themes**
+four packs include the same variants, so Eclipse’s **Link Nova themes**
 can select them together. With Eclipse’s **Theme groups** enabled, their
 group color is Neutral’s `#505050`.
 
 The palettes are JSON files in `themes/`. They style loader and sampler panels, searchable menus, preset dialogs and Download Manager.
-All nodes owned by this pack use the selected node background; nodes with native
-ComfyUI controls keep those native controls. Other packs are unaffected.
+Nodes with automatic colors use the selected node background; nodes with native
+ComfyUI controls keep those native controls. New loaders use **Loader title** when enabled in the selected palette and **Node title** otherwise.
 
 ## Existing workflows and colors
 
-Selecting or reloading a design replaces **all saved/custom node backgrounds**
-in this pack, including nodes inside subgraphs. Loading a workflow also applies
-the current design. Manual background changes are temporary until one of those
-actions happens. Custom title colors are preserved; automatic titles follow the
-theme. Node values, connections, collapsed sections and outputs are unchanged.
+Your chosen node title and background colors take precedence by default. Enable
+**Recolor manually colored nodes** in Appearance to include those nodes in theme
+changes. Turning the option off restores the original colors, including after
+saving and reloading the workflow. The option also applies inside subgraphs.
+
+Use **Link Nova themes** in Eclipse Nova to share its theme and manual recoloring
+preference with the installed packs. Edits to the active theme’s automatic title colors reach linked packs using that theme. Unlink to use this pack’s local title colors.
 
 The chosen theme ID is saved as `node_design` in this repo's private `config.json`.
 It takes precedence over an older browser setting at startup and applies across
@@ -68,9 +70,8 @@ with its original filename; for example, `custom/jade.json` overrides
 `themes/jade.json`. The whole `themes/` folder is ignored by Git. Reads never
 rewrite theme files.
 
-The same complete JSON format works in Eclipse Nova, SML2 and SmartLLM Nova.
-Copy a theme into each repo where you want it available and select it separately.
-There are no shared settings or runtime imports between the packs.
+All four packs read the same JSON format. To link a custom theme, give its
+file the same name in each pack. Each pack keeps its own theme files.
 
 ## Editable fields
 
@@ -78,8 +79,8 @@ There are no shared settings or runtime imports between the packs.
 | --- | --- |
 | `node.background` | Node body and panel/dialog surface |
 | `node.title` | Default automatic title color |
-| `node.routing_background` | Eclipse Nova pipe/routing body color; black in bundled themes |
-| `node.category_titles` | Eclipse Nova's type-based title colors; unused by the other packs |
+| `node.routing_background` | Shared template field for routing backgrounds |
+| `node.category_titles` | Automatic title colors for enabled categories, including Loader |
 | `tokens.accent` | Main control accent |
 | `tokens.control-*` | Button backgrounds and borders |
 | `tokens.input-*`, `tokens.select-*` | Text fields and selectors |

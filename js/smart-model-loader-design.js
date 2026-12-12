@@ -5,7 +5,7 @@ import { createNodeDesign } from './node-design-theme.js';
 
 export const DESIGN_SETTING = 'SML2.NodeDesign';
 const design = createNodeDesign({ app, api, settingId: DESIGN_SETTING,
-    category: ['SML2', 'Appearance'], route: '/smart-model-loader-v2', prefix: '--sml2-design-',
+    category: ['Smart Model Loader Nova', 'Appearance'], route: '/smart-model-loader-v2', prefix: '--sml2-design-',
     dataset: 'sml2Design', suffix: ' [SML2]',
     notice: message => showSmartModelLoaderToast('SML2 design', message),
 });
