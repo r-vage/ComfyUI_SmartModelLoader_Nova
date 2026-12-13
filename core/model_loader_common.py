@@ -19,7 +19,6 @@ from .gguf_wrapper import GGUF_AVAILABLE
 from .logger import log
 from .model_loader import pipes as _pipes
 from .model_loader.blockswap import apply_blockswap as _apply_blockswap
-from .model_loader.integrity import read_safetensors_header
 from .model_loader.lora_adapters import nunchaku_lora_adapter
 from .model_loader.qwen_vae import normalize_qwen_vae
 from .model_loader.validation import resolve_model_file
@@ -660,19 +659,3 @@ def load_audio_vae_from_path(vae_path: str) -> comfy.sd.VAE | None:
     vae = comfy.sd.VAE(sd=audio_sd, metadata=metadata)
     vae.throw_exception_if_invalid()
     return vae
-
-
-def safetensors_has_audio_vae(path: str) -> bool:
-    # Cheap header-only peek (no tensor data) to detect a baked LTX audio VAE.
-    # Reads just the safetensors JSON header (~1-16ms regardless of file size).
-    if not path or not path.lower().endswith((".safetensors", ".sft")):
-        return False
-    try:
-        header = read_safetensors_header(path)
-        return any(
-            k.startswith(("vocoder.", "audio_vae."))
-            for k in header
-            if k != "__metadata__"
-        )
-    except (OSError, ValueError):
-        return False

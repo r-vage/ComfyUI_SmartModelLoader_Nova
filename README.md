@@ -13,7 +13,7 @@ gray background. **Neutral Jade, Neutral Ocean, Neutral Amethyst and Neutral
 Amber** combine that lighter background and title with colored controls. The selection covers
 shared panels and Download Manager, saves in `config.json` and loads on startup.
 See [Node designs](Readme/Node_Design.md) for theme creation, reload and background precedence.
-Enable **Recolor manually colored nodes** in Appearance to include custom node titles and backgrounds. Eclipse Nova can link this preference and the selected theme across installed packs.
+Selecting a theme or clicking **Apply current theme** resets all Smart Model Loader Nova node colors, including those inside subgraphs. **Recolor manually colored nodes** temporarily overrides saved colors when opening workflows. Eclipse Nova can link these preferences across installed packs.
 Bundled themes are extracted once from `.defaults/themes/` into the user-owned
 `themes/` folder. Updates preserve edits and deletions.
 
@@ -102,6 +102,7 @@ downloads. Follow the [Source / integrity tour](Readme/Download_Manager.md#visua
 | Group | Node | Purpose |
 | --- | --- | --- |
 | Loader | `Smart Model Loader [SML2]` | Model-only or complete PIPE configuration |
+| Settings | `Smart Model Loader Settings [SML2]` | Select a preset and pass native overrides to `pipe_opt` |
 | Loader | `CLIP Loader [SML2]` | Ordered external encoders and filenames |
 | Loader | `VAE Loader [SML2]` | External image/video VAE |
 | Loader | `VAE Loader Video+Audio [SML2]` | Separate video and audio VAEs |

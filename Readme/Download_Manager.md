@@ -73,6 +73,13 @@ The manager follows the [Node design](Node_Design.md) selected in **Settings →
 
 On desktop, drag the dialog's lower-right edge to resize it. The manager stays within the viewport; file tables scroll independently, and the controls wrap on narrow screens.
 
+## Provider credentials
+
+Open **Settings → Smart Model Loader Nova → General**. Enter a CivitAI API key or
+Hugging Face token and click **Save** or press Enter. Press Escape to discard a
+draft. **Clear** removes the local credential from the private server configuration.
+ComfyUI settings keep only a configured indicator. A failed save discards the draft.
+
 ## Inspecting provider files
 
 Choose a provider, enter a locator, and select **Get File List**.
@@ -158,6 +165,10 @@ Use **Unsupported / informational** in the **Show** bar to include rows that can
 Saved jobs retain their selected model folder, including an explicit `unet` choice. An older job or imported bundle targeting an output folder cannot start a new download there; choose a model-storage folder for a new queue entry. Existing downloaded files and partial data remain in place until explicitly managed.
 
 New and imported entries are added in the **ready** state and do not download automatically. Select one or more ready entries in the Queue tab and choose **Start Selected**; the manager then processes the started transfers one at a time. **Remove Selected** deletes ready or finished queue records without deleting downloaded model files. Queued or active transfers must finish or be cancelled before their records can be removed. A cancelled or failed entry with retained partial data must be retried or use **Delete Partial** before its queue record can be removed.
+
+If the queue contains an unreadable or damaged record, the manager pauses
+downloads and preserves the original file. Back up `download_manager/queue.json`,
+repair the indicated record or restore a known good copy, then restart ComfyUI.
 
 The manager stores its schema-versioned queue atomically in the gitignored `download_manager/` directory. Queue records contain immutable provider identity, destination assignment, expected provider digest, local SHA-256, byte size, conflict policy, progress, timestamps, and sanitized errors. They never contain credentials, authorization headers, or temporary signed URLs.
 

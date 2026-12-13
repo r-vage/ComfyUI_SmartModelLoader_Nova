@@ -222,9 +222,7 @@ def resource_fingerprint(config, *, all_model_roles=False):
                 role, name, reference_type="model_gguf" if role == "diffusion_models_gguf" else
                 "vae" if role == "vae" else "lora" if role == "loras" else "model",
             )
-            stat = selected.path.stat()
-            identities.append((role, name, str(selected.path), stat.st_ino,
-                               stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
+            identities.append((role, name, *selected.fingerprint()))
         except (OSError, ValueError):
             identities.append((role, name, "unavailable"))
     return tuple(identities)

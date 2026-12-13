@@ -357,65 +357,6 @@ def detect_nunchaku_model(model_path: str, model_name: str) -> bool:
     return False
 
 
-def detect_nunchaku_model_type(model_path: str, model_name: str) -> str:
-    # Auto-detect Nunchaku model type (flux, qwen, or zimage).
-    #
-    # Uses filename patterns and metadata to determine the model architecture.
-    #
-    # Parameters
-    # ----------
-    # model_path : str
-    #     Full path to the model file
-    # model_name : str
-    #     Model filename
-    #
-    # Returns
-    # -------
-    # str
-    #     Model type: "flux", "qwen", or "zimage"
-
-    filename_lower = model_name.lower()
-
-    # Check for ZImage in filename
-    if "z-image" in filename_lower or "zimage" in filename_lower:
-        return "zimage"
-
-    # Check for Qwen in filename
-    if "qwen" in filename_lower:
-        return "qwen"
-
-    # Check metadata if file exists
-    if os.path.exists(model_path):
-        try:
-            import safetensors  # type: ignore
-
-            with safetensors.safe_open(model_path, framework="pt") as f:
-                metadata = f.metadata()
-                if metadata:
-                    # Check for model_config which indicates architecture
-                    comfy_config_str = metadata.get("comfy_config")
-                    if comfy_config_str:
-                        comfy_config = json.loads(comfy_config_str)
-                        model_config = comfy_config.get("model_config", {})
-
-                        # Check for architecture indicators
-                        if "image_model" in model_config:
-                            image_model = model_config.get("image_model")
-                            if image_model == "lumina2":
-                                return "zimage"
-                            if image_model == "qwen_image":
-                                return "qwen"
-
-                        # Check for z_image_modulation (ZImage specific)
-                        if model_config.get("z_image_modulation"):
-                            return "zimage"
-        except Exception:
-            pass
-
-    # Default to flux if no other indicators found
-    return "flux"
-
-
 def load_nunchaku_model(
     model_path: str,
     device: torch.device | None = None,

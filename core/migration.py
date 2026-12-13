@@ -182,7 +182,7 @@ def _extract_bundled_templates(root: Path, *, migrated: bool = False) -> int | N
     return None if failed else copied
 
 
-def _migrate_config(source: Path) -> tuple[list[str], list[str]]:
+def _migrate_config(source: Path, examined_keys: set[str], *, completed: bool) -> tuple[list[str], list[str]]:
     if not source.is_file() or source.is_symlink():
         return [], []
     try:
@@ -193,6 +193,9 @@ def _migrate_config(source: Path) -> tuple[list[str], list[str]]:
     examined = sorted(_ECLIPSE_CONFIG_KEYS)
     updates: dict[str, Any] = {}
     for key in _CONFIG_KEYS:
+        # A completed installation may have explicitly cleared even a default value.
+        if key in examined_keys or (completed and key in current):
+            continue
         value = legacy.get(key)
         current_value = current.get(key, _DEFAULT_CONFIG_VALUES[key])
         if value in (None, "") or current_value != _DEFAULT_CONFIG_VALUES[key]:
@@ -205,13 +208,22 @@ def _migrate_config(source: Path) -> tuple[list[str], list[str]]:
     return [], examined
 
 
-def _read_marker(marker: Path) -> dict[str, Any]:
-    if not marker.is_file() or marker.is_symlink():
-        return {}
+def _read_marker(marker: Path) -> dict[str, Any] | None:
     try:
-        return read_json_object(marker)
+        if marker.is_symlink():
+            return None
+        if not marker.exists():
+            return {}
+        data = read_json_object(marker)
     except (JsonStoreError, OSError):
-        return {}
+        return None
+    version = data.get("version")
+    keys = data.get("examined_eclipse_config_keys", [] if version == 1 else None)
+    if (type(version) is not int or version not in (1, _MIGRATION_MARKER_VERSION)
+            or not isinstance(data.get("completed"), bool)
+            or not isinstance(keys, list) or not all(isinstance(key, str) for key in keys)):
+        return None
+    return data
 
 
 def _marker_is_current(data: dict[str, Any], examined: set[str]) -> bool:
@@ -231,8 +243,11 @@ def run_migrations(repo_root: str | os.PathLike[str] | None = None) -> None:
     ensure_config_exists()
     marker = root / _MIGRATION_MARKER
     marker_data = _read_marker(marker)
-    keys = marker_data.get("examined_eclipse_config_keys")
-    examined_keys = set(keys) if isinstance(keys, list) and all(isinstance(key, str) for key in keys) else set()
+    if marker_data is None:
+        log.warning(_LOG_PREFIX, f"Legacy import paused. Check the unreadable {_MIGRATION_MARKER} record.")
+        _extract_bundled_templates(root, migrated=True)
+        return
+    examined_keys = set(marker_data.get("examined_eclipse_config_keys", ()))
     if _marker_is_current(marker_data, examined_keys):
         _extract_bundled_templates(root, migrated=True)
         return
@@ -251,12 +266,15 @@ def run_migrations(repo_root: str | os.PathLike[str] | None = None) -> None:
     if eclipse_root is not None:
         if not templates_migrated:
             copied_templates += _copy_templates(eclipse_root / "templates", root / "templates")
-        migrated_keys, newly_examined = _migrate_config(eclipse_root / "config.json")
-        examined_keys.update(newly_examined)
-        queue_copied = _copy_file_if_missing(
-            eclipse_root / "download_manager" / "queue.json",
-            root / "download_manager" / "queue.json",
+        migrated_keys, newly_examined = _migrate_config(
+            eclipse_root / "config.json", examined_keys, completed=templates_migrated,
         )
+        examined_keys.update(newly_examined)
+        if not templates_migrated:
+            queue_copied = _copy_file_if_missing(
+                eclipse_root / "download_manager" / "queue.json",
+                root / "download_manager" / "queue.json",
+            )
     if not templates_migrated:
         comfyui_root = custom_nodes.parent
         copied_templates += _copy_templates(
@@ -269,15 +287,13 @@ def run_migrations(repo_root: str | os.PathLike[str] | None = None) -> None:
     if bundled_count is None:
         return
     copied_templates += bundled_count
-    write_json_object(
-        marker,
-        {
-            "version": _MIGRATION_MARKER_VERSION,
-            "completed": True,
-            "examined_eclipse_config_keys": sorted(examined_keys),
-        },
-        private=True,
-    )
+    record = {
+        "version": _MIGRATION_MARKER_VERSION,
+        "completed": True,
+        "examined_eclipse_config_keys": sorted(examined_keys),
+    }
+    if record != marker_data:
+        write_json_object(marker, record, private=True)
     if copied_templates or migrated_keys or queue_copied:
         log.msg(
             _LOG_PREFIX,

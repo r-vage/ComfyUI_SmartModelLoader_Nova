@@ -66,17 +66,6 @@ def _prompt_queue_state_is_idle(prompt_queue) -> bool:
     return False
 
 
-def prompt_queue_is_idle(prompt_queue=None) -> bool:
-    prompt_queue = _resolve_prompt_queue(prompt_queue)
-    if prompt_queue is None:
-        return False
-    queue_mutex = getattr(prompt_queue, "mutex", None)
-    if queue_mutex is None:
-        return _prompt_queue_state_is_idle(prompt_queue)
-    with queue_mutex:
-        return _prompt_queue_state_is_idle(prompt_queue)
-
-
 @contextmanager
 def maintenance_if_idle(prompt_queue=None) -> Iterator[bool]:
     global _MAINTENANCE_ACTIVE

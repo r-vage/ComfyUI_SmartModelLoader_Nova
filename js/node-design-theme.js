@@ -1,4 +1,4 @@
-/** Apply the selected theme and preserve workflow color choices. */
+/** Preserve saved colors on load and reset owned nodes on explicit theme selection. */
 // Match the most specific registered menu category, independent of the node's displayed title.
 const titleCategories = new Map([
     ['loader', 'loader'], ['loaders', 'loader'], ['text', 'text'], ['string', 'text'],
@@ -28,7 +28,12 @@ export function createNodeDesign({ app, api, settingId, category, route, prefix,
     const titleKey = `${dataset}Title`, backgroundKey = `${dataset}Background`;
     const manualKey = `${dataset}ManualColors`;
     let recolorManual = false;
-    let activeId = null, linkedTitles = null;
+    let activeId = null, linkedTitles = null, syncingTheme = null;
+    globalThis.addEventListener?.('eclipse-nova:linked-theme-sync', ({ detail }) => {
+        if (detail?.settingId !== settingId) return;
+        syncingTheme = detail.start ? detail.theme : null;
+        if (!detail.start && detail.reset && detail.theme === activeId) applyGraphDesign(app.graph, true);
+    });
     // The link shares titles for the selected theme in this browser. Each pack owns its files.
     globalThis.addEventListener?.('eclipse-nova:linked-title-colors', ({ detail }) => {
         const previousId = linkedTitles?.id;
@@ -117,24 +122,32 @@ export function createNodeDesign({ app, api, settingId, category, route, prefix,
         };
     }
 
-    function applyNodeDesign(node, created = false) {
+    function applyNodeDesign(node, created = false, reset = false) {
         if (!active || !ownedId(node)) return false;
         releasePreviousRegularTheme(node);
         installRestoreHook(node);
         const palette = linkedTitles?.id === activeId ? linkedTitles : active.node;
-        applyNodeColor(node, 'color', titleKey, menuTitleColor(node, palette), created);
+        const title = menuTitleColor(node, palette);
+        if (reset) {
+            const properties = node.properties ??= {};
+            delete properties[manualKey];
+            properties[titleKey] = node.color = title;
+            properties[backgroundKey] = node.bgcolor = active.node.background;
+            return true;
+        }
+        applyNodeColor(node, 'color', titleKey, title, created);
         applyNodeColor(node, 'bgcolor', backgroundKey, active.node.background, created);
         return true;
     }
 
-    function applyGraphDesign(graph) {
+    function applyGraphDesign(graph, reset = false) {
         if (!graph) return;
         const graphs = new Set(), nodes = new Set();
         const visit = current => {
             if (!current || graphs.has(current)) return;
             graphs.add(current);
             for (const node of current._nodes ?? []) {
-                if (!nodes.has(node)) { nodes.add(node); applyNodeDesign(node); }
+                if (!nodes.has(node)) { nodes.add(node); applyNodeDesign(node, false, reset); }
                 if (node.subgraph) visit(node.subgraph);
             }
             for (const child of current.subgraphs?.values() ?? []) visit(child);
@@ -159,7 +172,7 @@ export function createNodeDesign({ app, api, settingId, category, route, prefix,
         }
     }
 
-    function applyDesign(id, graph = app.graph) {
+    function applyDesign(id, graph = app.graph, reset = false) {
         if (!Object.hasOwn(designs, id)) throw Error('Unknown node design.');
         activeId = id;
         active = designs[id];
@@ -168,7 +181,7 @@ export function createNodeDesign({ app, api, settingId, category, route, prefix,
             root.style.setProperty(`${prefix}${key}`, value);
         }
         root.dataset[dataset] = id;
-        applyGraphDesign(graph);
+        applyGraphDesign(graph, reset);
     }
 
     function applySaved() {
@@ -220,10 +233,11 @@ export function createNodeDesign({ app, api, settingId, category, route, prefix,
         settings.addSetting({
             id: settingId, category: [...category, 'NodeDesign'], name: 'Node design',
             type: 'combo', defaultValue: saved, options: options(), sortOrder: 500,
-            tooltip: 'Apply a theme from this pack to its panels and nodes, including inside subgraphs.',
+            tooltip: 'Selecting a theme resets all Smart Model Loader Nova node colors, including inside subgraphs.',
             onChange(value) {
                 if (!ready || synchronizing) return;
                 if (!Object.hasOwn(designs, value)) return showSaved();
+                const reset = syncingTheme !== value;
                 const request = ++revision;
                 pending = pending.then(async () => {
                     try {
@@ -234,7 +248,7 @@ export function createNodeDesign({ app, api, settingId, category, route, prefix,
                         const result = await response.json();
                         if (!response.ok || !result.success) throw Error(result.error || 'Could not save node design.');
                         saved = value;
-                        if (request === revision) await applyDesign(saved);
+                        if (request === revision) await applyDesign(saved, app.graph, reset);
                     } catch (error) {
                         if (request === revision) {
                             await applySaved(); await showSaved();
@@ -245,12 +259,24 @@ export function createNodeDesign({ app, api, settingId, category, route, prefix,
                 return pending;
             },
         });
+        settings.addSetting({
+            id: `${settingId}.Apply`, category: [...category, 'ApplyTheme'],
+            name: 'Reset Smart Model Loader Nova node colors', defaultValue: '', sortOrder: 499.75,
+            tooltip: 'Replace manual colors on every Smart Model Loader Nova node with the selected theme.',
+            type() {
+                const button = document.createElement('button');
+                button.className = 'comfy-menu-btn'; button.type = 'button';
+                button.textContent = 'Apply current theme';
+                button.onclick = () => applyGraphDesign(app.graph, true);
+                return button;
+            },
+        });
         const manualId = `${settingId}.ManualColors`;
         let manualRevision = 0;
         settings.addSetting({
             id: manualId, category: [...category, 'ManualColors'], name: 'Recolor manually colored nodes',
             type: 'boolean', defaultValue: recolorManual, sortOrder: 498,
-            tooltip: 'Include manually chosen titles and backgrounds when applying a theme. Turn off to restore those colors.',
+            tooltip: 'Temporarily recolor manual colors on workflow load. Selecting or applying a theme clears manual colors permanently.',
             onChange(value) {
                 if (!ready || synchronizing || typeof value !== 'boolean') return;
                 const request = ++manualRevision;

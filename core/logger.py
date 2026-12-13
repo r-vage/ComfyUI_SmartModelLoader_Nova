@@ -186,11 +186,6 @@ def _get_log_level_value() -> int:
     return _LOG_LEVELS.get(get_log_level(), 1)
 
 
-def is_error_enabled() -> bool:
-    # Check if error logging is enabled (always True - errors are always shown).
-    return True
-
-
 def is_warning_enabled() -> bool:
     # Check if warning logging is enabled (warning, info, or debug level).
     return _get_log_level_value() >= _LOG_LEVELS["warning"]

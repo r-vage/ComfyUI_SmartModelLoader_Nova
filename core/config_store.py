@@ -47,7 +47,7 @@ def _read_default_config() -> dict[str, Any]:
     try:
         with DEFAULT_CONFIG_PATH.open("r", encoding="utf-8") as default_file:
             defaults = json.load(default_file)
-    except (OSError, json.JSONDecodeError) as error:
+    except (OSError, ValueError, RecursionError) as error:
         raise JsonStoreError(
             f"Could not read default config '{DEFAULT_CONFIG_PATH}': {error}",
         ) from error

@@ -226,6 +226,42 @@ def _git_blob_digest(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _restore_job(item: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(item, dict) or not isinstance(item.get("uuid"), str) or not item["uuid"].strip():
+        raise ValueError("Invalid job ID")
+    job = _without_sensitive_keys(item)
+    version = job.get("schema_version", _QUEUE_SCHEMA_VERSION)
+    if type(version) is not int or version != _QUEUE_SCHEMA_VERSION:
+        raise ValueError("Invalid job schema")
+    state = job.get("state")
+    if state == "aborted":
+        job["state"] = state = "cancelled"
+    if state not in _ACTIVE_STATES | _REMOVABLE_STATES | {"queued"}:
+        raise ValueError("Invalid job state")
+    identity = job.get("provider_identity")
+    if not isinstance(identity, dict):
+        raise TypeError("Missing provider identity")
+    job["provider_identity"] = _clean_provider_identity(identity)
+    digest = _expected_digest(job["provider_identity"])
+    expected = job.get("expected_digest")
+    if not isinstance(expected, dict) or any(expected.get(k) != digest[k] for k in ("algorithm", "value")):
+        raise ValueError("Invalid expected digest")
+    destination = job.get("destination")
+    if (not isinstance(destination, dict) or not all(isinstance(destination.get(k), str) and destination[k]
+            for k in ("category", "root_id", "filename", "relative_path"))
+            or destination["relative_path"] != _safe_relative_path(destination.get("subfolder", ""), destination["filename"])
+            or job.get("conflict_policy") not in _CONFLICT_POLICIES):
+        raise ValueError("Invalid job destination")
+    progress = job.get("progress", {})
+    if not isinstance(progress, dict) or any(type(progress.get(k, 0)) is not int for k in ("bytes", "total")):
+        raise ValueError("Invalid job progress")
+    if isinstance(job.get("size"), bool) or job.get("size") != identity.get("size"):
+        raise ValueError("Invalid job size")
+    if state in _ACTIVE_STATES:
+        job.update(state="queued", resume_pending=True, interrupted_at=_utc_now(), error=None)
+    return job
+
+
 class DownloadQueueManager:
     def __init__(self) -> None:
         self._lock = threading.RLock()
@@ -245,35 +281,34 @@ class DownloadQueueManager:
             self._load_error = f"Queue state is unreadable ({type(error).__name__})"
             log.error(_LOG_PREFIX, self._load_error)
             return
-        jobs = payload.get("jobs", [])
-        if payload.get("version") not in {None, _QUEUE_SCHEMA_VERSION} or not isinstance(jobs, list):
+        jobs = payload.get("jobs")
+        version = payload.get("version", payload.get("schema_version", _QUEUE_SCHEMA_VERSION))
+        if type(version) is not int or version != _QUEUE_SCHEMA_VERSION or not isinstance(jobs, list):
             self._load_error = "Queue state uses an unsupported schema"
             log.error(_LOG_PREFIX, self._load_error)
             return
-        changed = False
-        for item in jobs:
-            if not isinstance(item, dict) or not isinstance(item.get("uuid"), str):
-                continue
-            job = _without_sensitive_keys(copy.deepcopy(item))
-            identity = job.get("provider_identity")
-            if not isinstance(identity, dict):
-                continue
+        restored = []
+        seen = set()
+        for index, item in enumerate(jobs, 1):
             try:
-                job["provider_identity"] = _clean_provider_identity(identity)
-            except (TypeError, ValueError):
-                job["state"] = "failed"
-                job["error"] = "Persisted provider identity is invalid"
-                job["completed_at"] = _utc_now()
-                changed = True
-            if job.get("state") in _ACTIVE_STATES:
-                job["state"] = "queued"
-                job["resume_pending"] = True
-                job["interrupted_at"] = _utc_now()
-                job["error"] = None
-                changed = True
-            self._jobs.append(job)
-        if changed:
-            self._persist_locked()
+                job = _restore_job(item)
+                if job["uuid"] in seen:
+                    raise ValueError("Duplicate job ID")
+            except (KeyError, TypeError, ValueError, RecursionError):
+                self._load_error = f"Invalid queue record {index}. Repair queue.json before resuming downloads."
+                log.error(_LOG_PREFIX, self._load_error)
+                return
+            seen.add(job["uuid"])
+            restored.append(job)
+        # Never publish a partial queue or rewrite the file until every row is valid.
+        if restored == jobs:
+            self._jobs = restored
+            return
+        try:
+            self._persist_locked(restored)
+        except (JsonStoreError, OSError) as error:
+            self._load_error = f"Could not save recovered queue ({type(error).__name__})"
+            log.error(_LOG_PREFIX, self._load_error)
 
     def start(self) -> None:
         with self._lock:
@@ -291,14 +326,20 @@ class DownloadQueueManager:
         if self._load_error:
             raise RuntimeError(self._load_error)
 
-    def _persist_locked(self) -> None:
+    def _persist_locked(self, jobs: list[dict[str, Any]]) -> None:
+        # Publish only after the atomic write. Readers and the worker share this lock.
         self._ensure_available()
         _ensure_state_directory()
         write_json_object(
             _QUEUE_PATH,
-            {"version": _QUEUE_SCHEMA_VERSION, "jobs": self._jobs},
+            {"version": _QUEUE_SCHEMA_VERSION, "jobs": jobs},
             private=True,
         )
+        self._jobs = jobs
+
+    def _commit_locked(self, *changes: dict[str, Any]) -> None:
+        updates = {job["uuid"]: job for job in changes}
+        self._persist_locked([updates.get(job["uuid"], job) for job in self._jobs])
 
     @contextmanager
     def local_file_maintenance(self):
@@ -483,9 +524,10 @@ class DownloadQueueManager:
             "error": None,
         }
         with self._lock:
-            self._jobs.append(job)
             if persist:
-                self._persist_locked()
+                self._persist_locked([*self._jobs, job])
+            else:
+                self._jobs.append(job)
         if publish:
             self._emit(job)
         return copy.deepcopy(job)
@@ -507,7 +549,7 @@ class DownloadQueueManager:
                             publish=False,
                         ),
                     )
-                self._persist_locked()
+                self._persist_locked(self._jobs)
             except Exception:
                 del self._jobs[original_count:]
                 raise
@@ -551,33 +593,35 @@ class DownloadQueueManager:
         return self.enqueue(row, assignment)
 
     def start_jobs(self, job_ids: list[str]) -> list[dict[str, Any]]:
+        return self._queue_jobs(job_ids, retry=False)
+
+    def retry(self, job_uuid: str) -> dict[str, Any]:
+        return self._queue_jobs([job_uuid], retry=True)[0]
+
+    def _queue_jobs(self, job_ids: list[str], *, retry: bool) -> list[dict[str, Any]]:
         with self._lock:
             jobs = self._selected_jobs_locked(job_ids)
-            invalid = [job for job in jobs if job.get("state") not in _STARTABLE_STATES]
-            if invalid:
+            if retry and any(job["state"] not in {"failed", "cancelled"} for job in jobs):
+                raise ValueError("Only failed or cancelled jobs can be retried")
+            if any(job["state"] not in _STARTABLE_STATES for job in jobs):
                 raise ValueError("Only ready, failed, or cancelled jobs can be started")
             now = _utc_now()
             started = []
             for job in jobs:
                 has_partial, partial_bytes = self._partial_status(job)
                 total = job.get("size") or 0
-                job["state"] = "queued"
-                job["error"] = None
-                job["completed_at"] = None
-                job["updated_at"] = now
-                job["resume_pending"] = has_partial
-                job["progress"] = {
-                    "phase": "queued",
-                    "bytes": partial_bytes,
-                    "total": total,
+                progress = {
+                    "phase": "queued", "bytes": partial_bytes, "total": total,
                     "percent": int(partial_bytes * 100 / total) if total else 0,
                 }
-                started.append(copy.deepcopy(job))
-            self._persist_locked()
-        for job in started:
+                started.append({**job, "state": "queued", "error": None, "completed_at": None,
+                                "updated_at": now, "resume_pending": has_partial, "progress": progress})
+            self._commit_locked(*started)
+            result = copy.deepcopy(started)
+        for job in result:
             self._emit(job)
         self._wake.set()
-        return started
+        return result
 
     def remove_jobs(self, job_ids: list[str]) -> list[str]:
         with self._lock:
@@ -593,13 +637,10 @@ class DownloadQueueManager:
                 raise ValueError("Delete retained partial files before removing their queue entries")
             removed = [job["uuid"] for job in jobs]
             removed_set = set(removed)
-            self._jobs = [
-                job for job in self._jobs if job.get("uuid") not in removed_set
-            ]
+            self._persist_locked([job for job in self._jobs if job["uuid"] not in removed_set])
             for job_uuid in removed:
                 self._last_progress_write.pop(job_uuid, None)
                 self._last_progress_log.pop(job_uuid, None)
-            self._persist_locked()
         return removed
 
     def cancel(self, job_uuid: str) -> str:
@@ -607,11 +648,10 @@ class DownloadQueueManager:
             job = self._job_locked(job_uuid)
             state = job.get("state")
             if state == "queued":
-                job["state"] = "cancelled"
-                job["error"] = "Cancelled before transfer"
-                job["updated_at"] = _utc_now()
-                job["completed_at"] = job["updated_at"]
-                self._persist_locked()
+                now = _utc_now()
+                job = {**job, "state": "cancelled", "error": "Cancelled before transfer",
+                       "updated_at": now, "completed_at": now}
+                self._commit_locked(job)
                 self._emit(job)
                 return "cancelled"
             if state == "transferring":
@@ -621,30 +661,6 @@ class DownloadQueueManager:
                 raise BlockingIOError("Hashing, verification, locking, and promotion cannot be cancelled")
             raise ValueError("Job is not cancellable")
 
-    def retry(self, job_uuid: str) -> dict[str, Any]:
-        with self._lock:
-            job = self._job_locked(job_uuid)
-            if job.get("state") not in {"failed", "cancelled"}:
-                raise ValueError("Only failed or cancelled jobs can be retried")
-            has_partial, partial_bytes = self._partial_status(job)
-            total = job.get("size") or 0
-            job["state"] = "queued"
-            job["error"] = None
-            job["completed_at"] = None
-            job["updated_at"] = _utc_now()
-            job["resume_pending"] = has_partial
-            job["progress"] = {
-                "phase": "queued",
-                "bytes": partial_bytes,
-                "total": total,
-                "percent": int(partial_bytes * 100 / total) if total else 0,
-            }
-            self._persist_locked()
-            result = copy.deepcopy(job)
-        self._emit(result)
-        self._wake.set()
-        return result
-
     def discard_partial(self, job_uuid: str) -> int:
         with self._lock:
             job = self._job_locked(job_uuid)
@@ -653,7 +669,7 @@ class DownloadQueueManager:
             target, _relative_path = self._destination(job)
             removed_bytes = discard_partial_download(target)
             total = job.get("size") or 0
-            job["resume_pending"] = False
+            job = {**job, "resume_pending": False}
             job["progress"] = {
                 "phase": job["state"],
                 "bytes": 0,
@@ -661,7 +677,7 @@ class DownloadQueueManager:
                 "percent": 0,
             }
             job["updated_at"] = _utc_now()
-            self._persist_locked()
+            self._commit_locked(job)
             result = copy.deepcopy(job)
         self._emit(result)
         return removed_bytes
@@ -691,7 +707,7 @@ class DownloadQueueManager:
         return None
 
     def _worker_loop(self) -> None:
-        while True:
+        while not self._load_error:
             job_uuid = self._next_queued()
             if job_uuid is None:
                 self._wake.wait(30)
@@ -705,10 +721,8 @@ class DownloadQueueManager:
 
     def _update(self, job_uuid: str, **changes: Any) -> dict[str, Any]:
         with self._lock:
-            job = self._job_locked(job_uuid)
-            job.update(changes)
-            job["updated_at"] = _utc_now()
-            self._persist_locked()
+            job = {**self._job_locked(job_uuid), **changes, "updated_at": _utc_now()}
+            self._commit_locked(job)
             result = copy.deepcopy(job)
         self._emit(result)
         return result
@@ -718,14 +732,16 @@ class DownloadQueueManager:
         now_mono = time.monotonic()
         with self._lock:
             job = self._job_locked(job_uuid)
-            job["state"] = phase
-            job["progress"] = {"phase": phase, "bytes": processed, "total": total, "percent": percent}
-            job["updated_at"] = _utc_now()
+            progress = {"phase": phase, "bytes": processed, "total": total, "percent": percent}
+            changes = {"state": phase, "progress": progress, "updated_at": _utc_now()}
             last_time, last_percent, last_phase = self._last_progress_write.get(job_uuid, (0.0, -1, ""))
             should_write = phase != last_phase or percent != last_percent or now_mono - last_time >= 0.5
             if should_write:
-                self._persist_locked()
+                job = {**job, **changes}
+                self._commit_locked(job)
                 self._last_progress_write[job_uuid] = (now_mono, percent, phase)
+            else:
+                job.update(changes)
             result = copy.deepcopy(job)
         if should_write:
             self._emit(result)
@@ -805,18 +821,26 @@ class DownloadQueueManager:
             relative = str(PurePosixPath(job["destination"]["relative_path"]).with_name(candidate.name))
             with self._lock:
                 current = self._job_locked(job_uuid)
-                current["destination"]["filename"] = candidate.name
-                current["destination"]["relative_path"] = relative
-                self._persist_locked()
+                destination = {**current["destination"], "filename": candidate.name, "relative_path": relative}
+                self._commit_locked({**current, "destination": destination})
             return candidate, relative
         raise FileExistsError("No collision-free local filename is available")
 
     def _run_job(self, job_uuid: str) -> None:
         with self._lock:
-            job = copy.deepcopy(self._job_locked(job_uuid))
-            if job.get("state") != "queued":
+            # A queued job may have been cancelled and removed since worker selection.
+            try:
+                current = self._job_locked(job_uuid)
+            except KeyError:
                 return
-        self._update(job_uuid, state="preparing", started_at=job.get("started_at") or _utc_now(), error=None)
+            if current["state"] != "queued":
+                return
+            now = _utc_now()
+            job = {**current, "state": "preparing", "started_at": current.get("started_at") or now,
+                   "updated_at": now, "error": None}
+            self._commit_locked(job)
+            job = copy.deepcopy(job)
+        self._emit(job)
         destination = job["destination"]
         category = destination["category"]
         resolve_destination_root(category, destination["root_id"])
@@ -913,16 +937,26 @@ class DownloadQueueManager:
         )
 
     def _finish_failed(self, job_uuid: str, error: BaseException) -> None:
-        try:
+        with self._lock:
+            try:
+                current = self._job_locked(job_uuid)
+            except KeyError:
+                return
+            # A failed claim can race with a successful cancellation or removal.
+            if current["state"] in {"cancelled", "completed"}:
+                return
             state = "cancelled" if isinstance(error, DownloadCancelled) else "failed"
-            self._update(
-                job_uuid,
-                state=state,
-                error=_safe_error(error),
-                completed_at=_utc_now(),
-            )
-        except (JsonStoreError, KeyError, OSError, RuntimeError):
-            log.error(_LOG_PREFIX, "Could not persist a failed queue job")
+            now = _utc_now()
+            job = {**current, "state": state, "error": _safe_error(error),
+                   "completed_at": now, "updated_at": now}
+            try:
+                self._commit_locked(job)
+            except (JsonStoreError, OSError, RuntimeError):
+                # Stop instead of repeatedly selecting a job whose claim cannot be saved.
+                self._load_error = "Could not persist a failed queue job. Check storage and restart ComfyUI."
+                log.error(_LOG_PREFIX, self._load_error)
+                return
+        self._emit(job)
 
     def _log_job(self, job: dict[str, Any]) -> None:
         # Keep terminal diagnostics independent of the browser and its toasts.

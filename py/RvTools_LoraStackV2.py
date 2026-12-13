@@ -38,8 +38,7 @@ class RvTools_LoraStackV2(io.ComfyNode):
     def fingerprint_inputs(cls, configuration: str):
         try:
             request = LoraConfigurationRequest.parse(configuration)
-            return tuple((key, file.path.stat().st_mtime_ns, file.path.stat().st_size)
-                         for key, file in request.files.items())
+            return tuple((key, *selected.fingerprint()) for key, selected in request.files.items())
         except (OSError, TypeError, ValueError):
             return float("nan")
 

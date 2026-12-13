@@ -1,6 +1,6 @@
 """Native overrides for the existing Smart Loader configuration contract."""
 
-from .configuration import MODES, SAMPLER, choice, editor_spec, number
+from .configuration import MODES, SAMPLER, SAMPLING, choice, editor_spec, number
 
 SETTINGS_TYPE = "SML2_LOADER_SETTINGS"
 SETTINGS_NODE_ID = "Smart Model Loader Settings [SML2]"
@@ -43,8 +43,8 @@ def native_fields(spec=None):
         "loras": select("Template / panel LoRAs", ["disabled"]),
         "model_sampling": select("Model sampling", spec["sampling"]),
         **{key: numeric(number(label, 0, 0, 100, .01), -1)
-           for key, label in (("shift", "Shift"), ("base_shift", "Base shift"),
-                              ("shift_video", "Video shift"), ("shift_audio", "Audio shift"))},
+           for key, label in (("shift", "Shift"), ("base_shift", "Base shift"))},
+        **{key: numeric(field, -1) for key, field in SAMPLING["MiniMax H3"].items()},
         "sampler": select("Sampler settings", toggle),
         "steps": numeric(SAMPLER["steps"], 0),
         "cfg": numeric(SAMPLER["cfg"], -1),

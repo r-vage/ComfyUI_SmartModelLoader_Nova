@@ -281,11 +281,12 @@ is remembered in workflows and clones. Keep it to update the preset, or enter
 another name to save a copy. For an existing name, check **Overwrite existing
 preset** before saving; malformed existing presets are preserved.
 
-Smart Model Loader Nova includes **MiniMaxH3_LipSync** and **MiniMaxH3_TFL2VA**.
-Select either preset, then choose your installed diffusion model, CLIP encoder,
-video VAE and audio VAE in the file pickers. Both presets use Comfy Kitchen
+Smart Model Loader Nova includes **MiniMaxH3_REF2VA** for H3 video to video,
+**MiniMaxH3_LipSync** for lip-sync and **MiniMaxH3_TFL2VA** for native H3.
+Choose the preset, then select your installed diffusion model, CLIP encoder,
+video VAE and audio VAE in the file pickers. These presets use Comfy Kitchen
 attention where available and open with PyTorch attention on other installations.
-The LoRA Stack preset menu includes a matching entry for each.
+The LoRA Stack preset menu has matching entries for LipSync and TFL2VA.
 
 For WAN InfiniteTalk, select **Wan_Lipsync**. Its file pickers cover the Wan 2.1
 I2V model, UMT5 text encoder, VAE and LightX2V LoRA. Select the InfiniteTalk

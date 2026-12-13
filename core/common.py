@@ -1,12 +1,5 @@
-import hashlib
-import ipaddress
-import re
-import socket
-from datetime import datetime
-from pathlib import Path
 from types import ModuleType
 from typing import Any
-from urllib.parse import urlparse
 
 import comfy  # type: ignore
 
@@ -20,57 +13,6 @@ get_config_value = _config_store.get_config_value
 invalidate_config_cache = _config_store.invalidate_config_cache
 update_config_value = _config_store.update_config_value
 update_config_values = _config_store.update_config_values
-
-
-def _ensure_config_exists() -> bool:
-    # Backward-compatible private alias for callers predating config_store.
-    return _config_store.ensure_config_exists()
-
-
-def calculate_file_hash(
-    file_path: Path, show_progress: bool = True, progress_cb=None,
-) -> str:
-    # Calculate SHA256 hash of a file with optional progress display.
-    import sys
-
-    sha256_hash = hashlib.sha256()
-    file_size = file_path.stat().st_size
-    bytes_processed = 0
-    last_progress = -1
-
-    size_mb = file_size / (1024 * 1024)
-    if show_progress and file_size > 100 * 1024 * 1024:
-        log.msg(
-            "FileHash", f"Calculating hash for {file_path.name} ({size_mb:.1f} MB)...",
-        )
-    elif show_progress:
-        log.msg("FileHash", f"Calculating hash for {file_path.name}...")
-
-    with open(file_path, "rb") as f:
-        while chunk := f.read(8192 * 1024):  # 8MB chunks
-            sha256_hash.update(chunk)
-            bytes_processed += len(chunk)
-            if progress_cb:
-                try:
-                    progress_cb(bytes_processed, file_size)
-                except Exception:
-                    pass
-            if show_progress and file_size > 100 * 1024 * 1024:
-                progress = int((bytes_processed / file_size) * 100)
-                if progress != last_progress:
-                    sys.stdout.write(
-                        f"\rEclipse: [FileHash]   Hashing: {progress}% ({bytes_processed / (1024*1024):.0f}/{size_mb:.0f} MB)",
-                    )
-                    sys.stdout.flush()
-                    last_progress = progress
-
-    if show_progress and file_size > 100 * 1024 * 1024:
-        print()
-
-    hex_digest = sha256_hash.hexdigest()
-    if show_progress:
-        log.msg("FileHash", f"SHA256: {hex_digest}  {file_path.name}")
-    return hex_digest
 
 
 class AnyType(str):
@@ -108,61 +50,6 @@ def get_workflow_node(extra_pnginfo: dict | None, node_id: str, default=None):
         if sg_def is not None and "nodes" in sg_def:
             nodes_list = sg_def["nodes"]
     return found if found is not None else default
-
-
-def is_safe_url(url: str) -> bool:
-    # Validate URL to prevent SSRF attacks.
-    # Blocks private IP ranges and localhost to prevent internal network access.
-    #
-    # Returns:
-    #     True if URL is safe to fetch, False otherwise.
-    if not url:
-        log.warning("Security", "Blocked empty URL")
-        return False
-
-    try:
-        parsed = urlparse(url)
-
-        # Only allow http/https
-        if parsed.scheme not in ("http", "https"):
-            log.warning("Security", f"Blocked non-http(s) URL scheme: {parsed.scheme}")
-            return False
-
-        hostname = parsed.hostname
-        if not hostname:
-            log.warning("Security", f"Blocked URL with no hostname: {url}")
-            return False
-
-        # Block localhost variants
-        if hostname.lower() in ("localhost", "127.0.0.1", "::1", "0.0.0.0"):
-            log.warning("Security", f"Blocked localhost URL: {url}")
-            return False
-
-        # Try to resolve hostname and check if it's a private IP
-        try:
-            ip = socket.gethostbyname(hostname)
-            ip_obj = ipaddress.ip_address(ip)
-
-            # Block private, loopback, link-local, and reserved ranges
-            if (
-                ip_obj.is_private
-                or ip_obj.is_loopback
-                or ip_obj.is_link_local
-                or ip_obj.is_reserved
-            ):
-                log.warning(
-                    "Security",
-                    f"Blocked private/reserved IP URL: {url} (resolved to {ip})",
-                )
-                return False
-        except (socket.gaierror, ValueError):
-            # Could not resolve - allow (might be valid external domain)
-            pass
-
-        return True
-    except Exception as e:
-        log.warning("Security", f"Blocked URL due to parse error: {url} ({e})")
-        return False
 
 
 _VRAM_LOG_PREFIX = "VRAM"
@@ -694,39 +581,6 @@ def get_schedulers_any():
     if _SCHEDULERS_ANY is None:
         _SCHEDULERS_ANY = comfy.samplers.KSampler.SCHEDULERS
     return _SCHEDULERS_ANY
-
-
-# ============================================================================
-# Filename date token resolution
-# ============================================================================
-
-# Matches %date:FORMAT% tokens, e.g. %date:dd_hh-mm-ss%
-_RE_DATE_TOKEN = re.compile(r"%date:([^%]+)%")
-
-# Maps user-friendly format codes to Python strftime codes.
-# Ordered longest-first so 'yyyy' is replaced before 'yy'.
-_DATE_FORMAT_MAP = [
-    ("yyyy", "%Y"),
-    ("yy", "%y"),
-    ("MM", "%m"),
-    ("dd", "%d"),
-    ("hh", "%H"),
-    ("mm", "%M"),
-    ("ss", "%S"),
-]
-
-
-def resolve_date_tokens(s: str) -> str:
-    # Replace all %date:FORMAT% tokens in s with the current date/time.
-    # Supported format codes: yyyy, yy, MM, dd, hh, mm, ss
-    # Example: "%date:dd_hh-mm-ss%" → "22_14-30-45"
-    def _replace(m: re.Match) -> str:
-        fmt = m.group(1)
-        for src, dst in _DATE_FORMAT_MAP:
-            fmt = fmt.replace(src, dst)
-        return datetime.now().strftime(fmt)
-
-    return _RE_DATE_TOKEN.sub(_replace, s)
 
 
 # Backward compatibility - these will fail if accessed before ComfyUI is loaded

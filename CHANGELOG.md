@@ -1,5 +1,30 @@
 # Changelog
 
+## 2026-12-13
+
+### Version: 1.0.20
+
+- **Feat**
+  - Bundle MiniMaxH3_REF2VA for H3 video to video. New installations and updates install the preset without overwriting an existing copy.
+  - Use Apply current theme to reset custom colors on every Smart Model Loader Nova node, including nodes inside subgraphs. Selecting a theme or applying a linked Eclipse Nova theme also resets colors. Workflow loading and theme file reloads preserve manual choices.
+- **Fix**
+  - CivitAI and Hugging Face credentials now use private password controls with Save and Clear. Failed saves keep drafts out of ComfyUI settings. Log level and legacy format controls follow the server and recover from rejected edits.
+  - Preserve damaged startup records and pause legacy imports when migration history is unreadable. Keep cleared settings and deleted templates intact.
+  - Download Manager validates the entire saved queue before recovery. Failed queue commands leave jobs unchanged, and worker pickup respects cancellation. Persistent storage failures pause the worker.
+  - Smart Model Loader, CLIP Loader and LoRA Stack refresh cached results when a file is replaced with one of the same size and timestamp.
+  - Smart Model Loader Settings validates MiniMax H3 video and audio shifts before execution and retains the inherit option.
+- **Refactor**
+  - Remove unused loader utilities and consolidate resource fingerprints and queue updates.
+- **Changed files**
+  - .defaults/templates/MiniMaxH3_REF2VA.json.example
+  - core/common.py, core/config_store.py, core/json_store.py, core/logger.py, core/migration.py
+  - core/download_manager/manager.py
+  - core/model_loader/lifecycle.py, core/model_loader/native_controls.py, core/model_loader/native_settings.py, core/model_loader/validation.py
+  - core/model_loader_common.py, core/network_security.py, core/nunchaku_wrapper.py
+  - js/node-design-theme.js, js/smart-model-loader-settings.js
+  - py/RvLoader_ClipLoaderV2.py, py/RvLoader_SmartModelLoaderV2.py, py/RvTools_LoraStackV2.py
+  - pyproject.toml
+
 ## 2026-12-12
 
 ### Version: 1.0.19

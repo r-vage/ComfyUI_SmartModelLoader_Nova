@@ -242,6 +242,11 @@ class ResolvedModelFile:
     path: Path
     reference_type: str
 
+    def fingerprint(self) -> tuple[str, int, int, int, int, int]:
+        """Identify the resolved file even after replacement with preserved timestamps."""
+        info = self.path.stat()
+        return (str(self.path), info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
 
 def parse_features(value: Any, *, smart: bool) -> tuple[str, ...]:
     if isinstance(value, dict):

@@ -60,8 +60,7 @@ class RvLoader_SmartModelLoaderV2(io.ComfyNode):
                           merge_settings(configuration, pipe_opt))
                 return resource_fingerprint(config)
             request = ConfigurationRequest.parse(configuration)
-            return tuple((key, selected.path.stat().st_mtime_ns, selected.path.stat().st_size)
-                         for key, selected in request.files.items())
+            return tuple((key, *selected.fingerprint()) for key, selected in request.files.items())
         except (OSError, JsonStoreError, TypeError, ValueError):
             return float("nan")
 
