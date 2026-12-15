@@ -30,12 +30,12 @@ ComfyUI controls keep those native controls. New loaders use **Loader title** wh
 
 Selecting a theme resets the title and background of every Smart Model Loader Nova
 node in the workflow, including nodes inside subgraphs. Click **Apply current theme**
-to do the same without switching palettes. These actions clear previous color backups.
+to do the same without switching palettes.
 
 Opening a workflow or reloading theme files preserves manual colors by default.
-**Recolor manually colored nodes** temporarily overrides those colors. Turn it off
-to restore the originals, including after saving and reopening a workflow. Selecting
-or applying a theme while this option is on replaces the originals as well.
+**Recolor manually colored nodes** applies the selected theme immediately and
+whenever you open a workflow. Turn it off to keep the applied colors and edit
+individual titles and backgrounds again. Save the workflow to keep your changes.
 
 Use **Link Nova themes** in Eclipse Nova to share its theme and manual recoloring
 preference with the installed packs. Edits to the active theme’s automatic title colors reach linked packs using that theme. Unlink to use this pack’s local title colors.

@@ -26,7 +26,7 @@ export function createNodeDesign({ app, api, settingId, category, route, prefix,
     const decoratedTypes = new WeakSet();
     const decoratedNodes = new WeakSet();
     const titleKey = `${dataset}Title`, backgroundKey = `${dataset}Background`;
-    const manualKey = `${dataset}ManualColors`;
+    const legacyManualKey = `${dataset}ManualColors`;
     let recolorManual = false;
     let activeId = null, linkedTitles = null, syncingTheme = null;
     globalThis.addEventListener?.('eclipse-nova:linked-theme-sync', ({ detail }) => {
@@ -47,27 +47,8 @@ export function createNodeDesign({ app, api, settingId, category, route, prefix,
     const isDefaultColor = (field, value) => value != null && normalize(value) === normalize(
         globalThis.LiteGraph?.[field === 'color' ? 'NODE_DEFAULT_COLOR' : 'NODE_DEFAULT_BGCOLOR']);
 
-    function restoreManualColor(node, field, key) {
-        const properties = node.properties;
-        const manual = properties?.[manualKey];
-        if (!manual || !Object.hasOwn(manual, field)) return;
-        if (normalize(node[field]) === normalize(properties[key])) node[field] = manual[field];
-        delete manual[field];
-        if (!Object.keys(manual).length) delete properties[manualKey];
-        properties[key] = null;
-    }
-
     function applyNodeColor(node, field, key, value, created) {
         const properties = node.properties ??= {};
-        const manual = properties[manualKey];
-        if (manual && Object.hasOwn(manual, field)) {
-            if (recolorManual && normalize(node[field]) === normalize(properties[key])) {
-                properties[key] = node[field] = value;
-                return false;
-            }
-            // A newer manual edit takes precedence over the stored original.
-            restoreManualColor(node, field, key);
-        }
         const current = normalize(node[field]);
         const previous = properties[key];
         // Only untouched defaults follow the theme. Saved colors without a marker
@@ -75,12 +56,8 @@ export function createNodeDesign({ app, api, settingId, category, route, prefix,
         const automatic = !current || (previous !== undefined
             ? previous !== null && current === normalize(previous)
             : created && isDefaultColor(field, current));
-        if (!automatic && recolorManual) {
-            (properties[manualKey] ??= {})[field] = node[field];
-        }
-        if (automatic || recolorManual) properties[key] = node[field] = value;
+        if (automatic) properties[key] = node[field] = value;
         else properties[key] = null;
-        return automatic;
     }
 
     function releasePreviousRegularTheme(node) {
@@ -97,6 +74,7 @@ export function createNodeDesign({ app, api, settingId, category, route, prefix,
             }
         }
         delete props.eclipseNovaDesignRestore;
+        delete props.eclipseNovaDesignManualColors;
         delete props.eclipseNovaDesignTitle;
         delete props.eclipseNovaDesignBackground;
     }
@@ -111,7 +89,7 @@ export function createNodeDesign({ app, api, settingId, category, route, prefix,
             if (!info) return result;
             // LiteGraph merges properties, so constructor-applied theme markers
             // otherwise survive even when the saved workflow never contained them.
-            for (const key of [titleKey, backgroundKey, manualKey]) {
+            for (const key of [titleKey, backgroundKey]) {
                 if (!Object.hasOwn(info.properties ?? {}, key)) delete this.properties?.[key];
             }
             for (const field of ['color', 'bgcolor']) {
@@ -124,13 +102,14 @@ export function createNodeDesign({ app, api, settingId, category, route, prefix,
 
     function applyNodeDesign(node, created = false, reset = false) {
         if (!active || !ownedId(node)) return false;
+        // Discard backups from older workflows without changing the visible colors.
+        delete node.properties?.[legacyManualKey];
         releasePreviousRegularTheme(node);
         installRestoreHook(node);
         const palette = linkedTitles?.id === activeId ? linkedTitles : active.node;
         const title = menuTitleColor(node, palette);
-        if (reset) {
+        if (reset || recolorManual) {
             const properties = node.properties ??= {};
-            delete properties[manualKey];
             properties[titleKey] = node.color = title;
             properties[backgroundKey] = node.bgcolor = active.node.background;
             return true;
@@ -276,7 +255,7 @@ export function createNodeDesign({ app, api, settingId, category, route, prefix,
         settings.addSetting({
             id: manualId, category: [...category, 'ManualColors'], name: 'Recolor manually colored nodes',
             type: 'boolean', defaultValue: recolorManual, sortOrder: 498,
-            tooltip: 'Temporarily recolor manual colors on workflow load. Selecting or applying a theme clears manual colors permanently.',
+            tooltip: 'Apply the selected theme to manually colored nodes now and when opening workflows. Turn this off to keep the applied colors and allow new manual edits.',
             onChange(value) {
                 if (!ready || synchronizing || typeof value !== 'boolean') return;
                 const request = ++manualRevision;

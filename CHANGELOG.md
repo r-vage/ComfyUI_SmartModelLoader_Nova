@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-14
+
+### Version: 1.0.21
+
+- **Fix**
+  - Turning off Recolor manually colored nodes keeps the applied theme colors. You can edit individual titles and backgrounds again, including inside subgraphs.
+- **Changed files**
+  - js/node-design-theme.js
+  - pyproject.toml
+
 ## 2026-12-13
 
 ### Version: 1.0.20

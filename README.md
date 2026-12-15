@@ -13,7 +13,7 @@ gray background. **Neutral Jade, Neutral Ocean, Neutral Amethyst and Neutral
 Amber** combine that lighter background and title with colored controls. The selection covers
 shared panels and Download Manager, saves in `config.json` and loads on startup.
 See [Node designs](Readme/Node_Design.md) for theme creation, reload and background precedence.
-Selecting a theme or clicking **Apply current theme** resets all Smart Model Loader Nova node colors, including those inside subgraphs. **Recolor manually colored nodes** temporarily overrides saved colors when opening workflows. Eclipse Nova can link these preferences across installed packs.
+Selecting a theme or clicking **Apply current theme** resets all Smart Model Loader Nova node colors, including those inside subgraphs. **Recolor manually colored nodes** applies the selected theme immediately and whenever you open a workflow. Turn it off to keep the applied colors and edit individual titles and backgrounds again. Save the workflow to keep your changes. Eclipse Nova can link these preferences across installed packs.
 Bundled themes are extracted once from `.defaults/themes/` into the user-owned
 `themes/` folder. Updates preserve edits and deletions.
 
