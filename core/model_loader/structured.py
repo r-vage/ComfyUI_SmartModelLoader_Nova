@@ -158,8 +158,10 @@ def _load_configuration(request):
     model = apply_attention_backend(model, config["model"]["attentionBackend"])
     if "modelSampling" in config:
         sampling = config["modelSampling"]
-        parameters = {"shift": 3.0, **sampling["parameters"]}
-        if sampling["method"] in {"Flux", "Qwen Image 2.1"}:
+        parameters = dict(sampling["parameters"])
+        if sampling["method"] == "LCS":
+            parameters.update(vae=vae, vae_source=request.files.get("vae", request.files["model"]))
+        elif sampling["method"] in {"Flux", "Qwen Image 2.1"}:
             dimensions = config.get("latent", sampling.get("dimensions"))
             parameters.update(width=dimensions["width"], height=dimensions["height"])
         model = apply_model_sampling(model, sampling_method=sampling["method"], **parameters)
@@ -209,6 +211,11 @@ def execute_configuration(configuration):
             width=latent["width"], height=latent["height"], batch_size=latent["batch_size"])
     if "sampler" in config:
         pipe.update(config["sampler"], _allow_overwrite=False)
+        # Keep the flat settings for standard consumers. Multi-stage samplers can
+        # distinguish inherited defaults from downstream settings and seeds.
+        pipe["_loader_sampler_defaults"] = {
+            key: pipe[key] for key in ("steps", "cfg", "sampler_name", "scheduler", "denoise")
+        }
         if not supports_flux(config):
             pipe.pop("flux_guidance", None)
     if "seed" in config:

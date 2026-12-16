@@ -53,6 +53,10 @@ def native_fields(spec=None):
         "denoise": numeric(SAMPLER["denoise"], -1),
         "flux_guidance": numeric(number("Flux guidance", 3.5, 0, 1000, .1), -1),
         "seed": {"label": "Seed", "type": "seed", "default": None},
+        # Append new overrides to preserve positional workflows. Negative strengths are valid.
+        **{key: numeric({**field, "label": "LCS " + field["label"].lower()},
+                       -5.1 if key == "lcs_strength" else -1)
+           for key, field in SAMPLING["LCS"].items()},
     }
     fields["template"]["tip"] = (
         "Choose an existing Smart Loader template for fast switching. (inherit) uses the Smart Model Loader panel. "

@@ -343,7 +343,13 @@ export class LoaderForm {
             this.select(parent, 'modelSampling.method', 'Method', value.method, Object.keys(this.spec.sampling), method => this.state.method(method));
             this.fields(parent, 'modelSampling.parameters', value.parameters, this.spec.sampling[value.method]);
             if (value.dimensions) this.fields(parent, 'modelSampling.dimensions', value.dimensions, this.spec.dimensions);
-            else if (['Flux', 'Qwen Image 2.1'].includes(value.method)) parent.append(element('div', 'sml-v2-note', 'Dimensions come from Latent.'));
+            else if (value.method === 'LCS') {
+                parent.append(element('div', this.config.vae ? 'sml-v2-note' : 'sml-v2-note sml-v2-error',
+                    this.config.vae ? 'Positive values sharpen, negative values soften. The first run calibrates the VAE.'
+                        : 'Enable VAE for LCS sharpness.'));
+            } else if (['Flux', 'Qwen Image 2.1'].includes(value.method)) {
+                parent.append(element('div', 'sml-v2-note', 'Dimensions come from Latent.'));
+            }
         } else if (key === 'seed') this.seed(parent);
     }
     sampler(parent, flux = supportsFlux(this.config)) {

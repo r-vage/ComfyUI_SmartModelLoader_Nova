@@ -49,7 +49,9 @@ export function bindSettings(node, group, spec) {
             } else disabled(`${prefix}_name`, inactive);
         }
         const method = fieldValue('model_sampling') ?? (current ? current.modelSampling?.method ?? 'None' : undefined);
-        for (const key of ['shift', 'base_shift', 'shift_video', 'shift_audio']) disabled(key, method != null && !Object.hasOwn(spec.sampling[method] ?? {}, key));
+        for (const key of ['shift', 'base_shift', 'shift_video', 'shift_audio', ...Object.keys(spec.sampling.LCS ?? {})]) {
+            disabled(key, method != null && !Object.hasOwn(spec.sampling[method] ?? {}, key));
+        }
         const sampler = fieldValue('sampler') ?? (current ? current.sampler ? 'enabled' : 'disabled' : undefined);
         for (const key of ['steps', 'cfg', 'sampler_name', 'scheduler', 'denoise', 'flux_guidance']) disabled(key, sampler === 'disabled');
         const clipType = fieldValue('clip_type') ?? current?.clip?.type;

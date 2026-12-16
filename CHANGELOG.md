@@ -2,6 +2,24 @@
 
 ## 2026-12-16
 
+### Version: 1.0.23
+
+- **Feat**
+  - Choose LCS under Model sampling to adjust sharpness during sampling. The loader calibrates the selected VAE once and reuses the result. Presets and Smart Model Loader Settings support strength, start step and end step. No separate LCS installation is required.
+- **Fix**
+  - Keep loader sampler defaults separate from explicit IO values so Eclipse Nova 1.2.4 and later can use two-stage presets with the pipe seed.
+- **Docs**
+  - Explain the Redmoss settings and when SD3 and Flux2 empty latents give the same grid.
+- **Changed files**
+  - core/model_loader/configuration.py, core/model_loader/lcs.py
+  - core/model_loader/native_controls.py, core/model_loader/pipe_sampler.py
+  - core/model_loader/structured.py, core/model_loader_common.py
+  - js/smart-model-loader-native-bindings.js, js/smart-model-loader-native-settings.js
+  - js/smart-model-loader-v2-ui.js
+  - py/RvConfig_SmartModelLoaderSettings.py, py/RvPipe_IO_CheckpointLoader.py
+  - py/RvSampler_QwenImage21Scheduler.py
+  - Readme/Smart_Loaders.md, NOTICE, pyproject.toml
+
 ### Version: 1.0.22
 
 - **Fix**

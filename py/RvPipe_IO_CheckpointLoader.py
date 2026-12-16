@@ -88,6 +88,12 @@ def new_context(pipe: dict | None = None, **kwargs) -> dict:
             new_ctx[key] = context[key]
         else:
             new_ctx[key] = None
+    # Only inherited fields remain loader defaults, even for equal-valued inputs.
+    defaults = context.get("_loader_sampler_defaults")
+    if isinstance(defaults, dict):
+        new_ctx["_loader_sampler_defaults"] = {
+            key: value for key, value in defaults.items() if kwargs.get(key) is None
+        }
     return new_ctx
 
 

@@ -237,7 +237,7 @@ def format_lora_string(lora_params: list[tuple]) -> str:
 def apply_model_sampling(
     model,
     sampling_method: str,
-    shift: float,
+    shift: float = 3.0,
     base_shift: float = 0.5,
     width: int = 1024,
     height: int = 1024,
@@ -248,6 +248,12 @@ def apply_model_sampling(
     sigma_min: float = 0.002,
     shift_video: float = 12.0,
     shift_audio: float = 3.0,
+    *,
+    vae=None,
+    vae_source=None,
+    lcs_strength: float = 0.0,
+    lcs_start_step: int = 0,
+    lcs_end_step: int = 25,
 ):
     # Apply model sampling configuration based on method.
     if sampling_method == "None" or not sampling_method:
@@ -267,6 +273,11 @@ def apply_model_sampling(
         )
     if sampling_method == "Stable Cascade":
         return _apply_stable_cascade_sampling(model, shift=shift)
+    if sampling_method == "LCS":
+        from .model_loader.lcs import apply_lcs
+
+        return apply_lcs(model, vae, vae_source, lcs_strength=lcs_strength,
+                         lcs_start_step=lcs_start_step, lcs_end_step=lcs_end_step)
     if sampling_method == "LCM":
         return _apply_lcm_sampling(
             model, original_timesteps=original_timesteps, zsnr=zsnr,

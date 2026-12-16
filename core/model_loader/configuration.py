@@ -94,6 +94,11 @@ SAMPLING = {
     "Stable Cascade": {"shift": number("Shift", 2.0, 0, 100, 0.1)},
     "Flux": {"base_shift": BASE_SHIFT, "shift": number("Max shift", 1.15, 0, 100, 0.01)},
     "Qwen Image 2.1": {"base_shift": BASE_SHIFT, "shift": number("Max shift", 0.9, 0, 100, 0.1)},
+    "LCS": {
+        "lcs_strength": number("Strength", 0.7, -5, 5, 0.1),
+        "lcs_start_step": number("Start step", 0, 0, 50),
+        "lcs_end_step": number("End step", 25, 0, 50),
+    },
     "LCM": {"original_timesteps": number("Original timesteps", 50, 1, 1000), "zsnr": boolean("Zero-terminal SNR")},
     "ContinuousEDM": {
         "sampling_subtype": choice("Subtype", ["eps", "v_prediction", "edm", "edm_playground_v2.5", "cosmos_rflow"]),
@@ -422,6 +427,12 @@ def validate_configuration(raw, *, spec=None, require_files=False, preset=False,
         elif "dimensions" in sampling:
             raise ValueError("Model sampling dimensions are derived from latent or not used by this method")
         parameters = sampling["parameters"]
+        if method == "LCS":
+            # A connected Settings node can still supply the VAE during composition.
+            if "vae" not in config and (preset or require_files):
+                raise ValueError("Enable VAE for LCS sharpness")
+            if parameters["lcs_start_step"] > parameters["lcs_end_step"]:
+                raise ValueError("LCS start step must be at or before the end step")
         if "sigma_min" in parameters and parameters["sigma_min"] >= parameters["sigma_max"]:
             raise ValueError("Sigma minimum must be smaller than sigma maximum")
     if preset:

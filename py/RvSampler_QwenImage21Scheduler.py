@@ -67,6 +67,11 @@ class RvSampler_QwenImage21Scheduler(io.ComfyNode):
             shift_terminal=shift_terminal, num_train_timesteps=num_train_timesteps, shift=shift,
         )
         pipe_out.update(sigmas=sigmas, steps=steps, denoise=denoise, width=width, height=height)
+        defaults = pipe_out.get("_loader_sampler_defaults")
+        if isinstance(defaults, dict):
+            pipe_out["_loader_sampler_defaults"] = {
+                key: value for key, value in defaults.items() if key not in ("steps", "denoise")
+            }
         if latent is not None:
             pipe_out["latent"] = latent
             pipe_out["batch_size"] = latent["samples"].shape[0]

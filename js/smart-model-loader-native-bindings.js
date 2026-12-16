@@ -12,6 +12,12 @@ const removedFields = new Set(['latent', 'width', 'height', 'batch_size', 'seed_
 
 export function configureNativeSettings(node, data, configure, ...args) {
     const saved = data.widgets_values;
+    // Before LCS, some frontends saved a final null for the Refresh lists button.
+    // Leave the appended overrides at their schema defaults when opening those graphs.
+    const firstLcs = node.widgets?.findIndex(widget => widget.name === 'lcs_strength');
+    if (firstLcs > 0 && Array.isArray(saved) && saved.length === firstLcs + 1 && saved[firstLcs] === null) {
+        return configure.call(node, { ...data, widgets_values: saved.slice(0, firstLcs) }, ...args);
+    }
     if (!Array.isArray(saved) || ![previousFields.length, previousFields.length + 1].includes(saved.length)) {
         return configure.call(node, data, ...args);
     }

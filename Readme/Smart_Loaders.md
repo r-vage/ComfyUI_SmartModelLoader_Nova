@@ -32,6 +32,7 @@ Disconnecting `pipe_opt` restores the panel's configuration.
 | Template, model mode/file, component sources, CLIP type/files/skip, VAE/audio VAE, UNet dtype | `(inherit)` keeps the selected template or panel value. `(none)` removes an encoder row; `disabled` excludes a component. |
 | Model sampling, sampler, scheduler, sampler inclusion | `(inherit)` keeps the template or panel setting. Sections must be enabled before their overrides take effect. |
 | Steps | `0` inherits. |
+| LCS strength, start step and end step | `-5.1` inherits strength. `-1` inherits either step. Negative strengths down to `-5` soften the image. |
 | CFG, denoise, Flux guidance and model-sampling shifts | `-1` inherits. Zero is an explicit value. |
 | LoRAs | `(inherit)` uses the template's enabled stack, or the panel's stack without a template. `disabled` skips that stack. There are no individual LoRA file/strength controls. |
 | Optional seed input | Connect an **INT** seed directly. Without a connection, the loader panel supplies its seed value and policy. |
@@ -128,8 +129,15 @@ the node and workflow when presets are loaded or saved.
 
 Search the sampler menu and set scheduler, steps, CFG and denoise. Seed supports
 exact manual entry, small minus/plus buttons, and icons for randomizing each run,
-restoring the last queued seed and creating a new fixed seed. Sampler settings
-enter the PIPE; seed state stays local to the node and workflow.
+restoring the last queued seed and creating a new fixed seed. The PIPE carries
+the enabled sampler settings and seed value. The seed policy stays with the node.
+
+With **Use pipe settings** enabled in Eclipse KSampler Advanced, standard mode
+uses the loader's sampler, scheduler, steps, CFG and denoise. **Two-stage** keeps
+its own settings for both passes and still accepts the pipe seed. Connect an
+explicit value on **IO Checkpoint Loader** or **IO KSampler** to override a
+setting. This behavior requires Smart Model Loader Nova 1.0.23 and Eclipse Nova
+1.2.4 or later.
 
 ![Compact sampler controls and the seed row with manual adjustment and three seed actions](assets/smart-loader-sampler-seed.png)
 
@@ -385,6 +393,37 @@ DynamicVRAM. Saved API configurations also skip block swapping while it is activ
 Use **IO Checkpoint Loader** to expose individual values from the PIPE. For
 model-only loading, disable unneeded Include options. For LTX encoders with
 projections in the model, use the **External + Model File** CLIP source.
+
+## LCS sharpness
+
+Enable **VAE** and **Model sampling** in the Smart Model Loader Include bar.
+Choose **LCS** as the method. The loader uses its baked or external VAE to
+calibrate sharpness and passes the patched model through the existing PIPE.
+Keep the model's usual sampler and scheduler. Bypass any separate LCS sharpness
+patch on that path to avoid applying it twice.
+
+| Control | Redmoss default | Behavior |
+| --- | ---: | --- |
+| Strength | 0.7 | Positive values sharpen and negative values soften. The range is −5 to 5. Zero skips the patch and calibration. |
+| Start step | 0 | First affected step, counting from zero. |
+| End step | 25 | Last affected step, inclusive. Both step controls accept 0 through 50. |
+
+The window starts again on each sampling pass. A pass shorter than the end
+step uses all remaining steps. Presets save the method and all three controls.
+
+The first run at nonzero strength encodes test colors and patterns. A small
+calibration file is saved under `user/__sml2/lcs/`. Changing the strength,
+step range or seed reuses it. Replacing the VAE file or a checkpoint containing
+a baked VAE triggers a new calibration. The loader works independently of
+ComfyUI-LCS. The patch acts across the image and leaves tone adjustment out.
+
+For Redmoss, use `flux2-vae.safetensors` or `flux2-tiny-vae.safetensors`.
+The loader's **Latent** section creates the native 128-channel grid. For an
+external empty latent, **Empty Flux 2 Latent** gives that grid directly.
+ComfyUI 0.48 also converts **Empty SD3 Latent** correctly in KSampler and
+Eclipse Nova's advanced sampler when the latent is all zeros and retains its
+`downscale_ratio_spacial` field. For image inputs, encode with the matching
+Flux2 VAE. An encoded SD3 latent cannot be used as an empty placeholder.
 
 ## Qwen Image 2.1
 

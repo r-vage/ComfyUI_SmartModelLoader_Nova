@@ -34,6 +34,9 @@ class RvConfig_SmartModelLoaderSettings(io.ComfyNode):
             if field["type"] == "seed":
                 inputs.append(io.Int.Input(key, optional=True, force_input=True, min=0, max=MAX_SEED, **options))
             elif field["type"] == "number":
+                # Older API prompts omit the appended LCS overrides.
+                if key.startswith("lcs_"):
+                    options["optional"] = True
                 constructor = io.Int if field["step"] == 1 else io.Float
                 inputs.append(constructor.Input(key, min=min(field["min"], field["inherit"]),
                                                 max=field["max"], step=field["step"], **options))

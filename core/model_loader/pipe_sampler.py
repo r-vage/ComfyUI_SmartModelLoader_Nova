@@ -165,4 +165,5 @@ def sample_pipe(pipe, configuration, positive, negative, *, latent=None, image=N
         if config["preview"] else {"images": []}
     output = {**pipe, **settings, "positive": positive, "negative": negative, "latent": latent_out,
               "image": images, "width": int(images.shape[2]), "height": int(images.shape[1])}
+    output.pop("_loader_sampler_defaults", None)
     return output, latent_out, images, ui
