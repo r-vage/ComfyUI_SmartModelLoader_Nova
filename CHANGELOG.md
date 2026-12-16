@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-16
+
+### Version: 1.0.22
+
+- **Fix**
+  - Ending a touchpad pinch over a node panel no longer snaps the canvas to 1% zoom.
+- **Changed files**
+  - js/smart-model-loader-v2-navigation.js
+  - pyproject.toml
+
 ## 2026-12-14
 
 ### Version: 1.0.21
