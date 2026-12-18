@@ -1,0 +1,62 @@
+{
+  "clip": {
+    "encoders": [
+      {
+        "id": "clip-1",
+        "resource": {
+          "name": "qwen3.5-vl-9b-uncensored-int8-convrot.safetensors",
+          "sha256": "273a01295787728011797cfec0a62b43a877e30ff237d87ee238758381d66a2a",
+          "source": {
+            "provider": "civitai",
+            "reference": "urn:air:mossimage:text_encoders:civitai:3010481@3416420+3309482"
+          }
+        }
+      }
+    ],
+    "skip": null,
+    "source": "external",
+    "type": "moss_image"
+  },
+  "model": {
+    "attentionBackend": "comfy kitchen attention",
+    "kind": "unet",
+    "options": {
+      "weight_dtype": "default"
+    },
+    "resource": {
+      "name": "MOSS/Jib_Mix_Moss_V4-int8_convrot.safetensors",
+      "sha256": "b5e0721b92af468827816ac541a372b61aae13da17d5835a19ab7165373090c3",
+      "source": {
+        "provider": "civitai",
+        "reference": "urn:air:mossimage:checkpoint:civitai:3016339@3520262+3438318"
+      }
+    }
+  },
+  "vae": {
+    "resource": {
+      "name": "Flux2-vae.safetensors",
+      "sha256": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04",
+      "source": {
+        "provider": "huggingface",
+        "reference": "black-forest-labs/FLUX.2-klein-9B",
+        "revision": "92196c8e11f7b6cf2b7493e037d8c5345c559216"
+      }
+    },
+    "source": "external"
+  },
+  "version": 1,
+  "modelSampling": {
+    "method": "LCS",
+    "parameters": {
+      "lcs_strength": 0.7,
+      "lcs_start_step": 0,
+      "lcs_end_step": 12
+    }
+  },
+  "sampler": {
+    "cfg": 2.2,
+    "sampler_name": "res_multistep",
+    "scheduler": "simple",
+    "steps": 12
+  }
+}

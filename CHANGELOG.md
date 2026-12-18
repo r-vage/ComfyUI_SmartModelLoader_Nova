@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-18
+
+### Version: 1.0.24
+
+- **Feat**
+  - Bundle Moss_J1b_v4 and Moss_RedMoss_v3 with their INT8 models, external Qwen encoder, Flux2 VAE and LCS settings. J1b uses 12 steps and RedMOSS uses 15.
+- **Changed files**
+  - .defaults/templates/Moss_J1b_v4.json.example
+  - .defaults/templates/Moss_RedMoss_v3.json.example
+  - Readme/Smart_Loaders.md, pyproject.toml
+
 ## 2026-12-16
 
 ### Version: 1.0.23

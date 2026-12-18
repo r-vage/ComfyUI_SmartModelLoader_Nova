@@ -289,6 +289,12 @@ is remembered in workflows and clones. Keep it to update the preset, or enter
 another name to save a copy. For an existing name, check **Overwrite existing
 preset** before saving; malformed existing presets are preserved.
 
+**Moss_J1b_v4** and **Moss_RedMoss_v3** pair their respective INT8 models with
+the external Qwen 3.5 VL 9B encoder and Flux2 VAE. Both select `res_multistep`
+with `simple`, CFG 2.2 and LCS strength 0.7. J1b uses 12 steps with LCS from
+0 to 12. RedMOSS uses 15 steps with LCS from 0 to 15. A two-stage sampler can
+use its own step ranges while keeping the loader's LCS patch.
+
 Smart Model Loader Nova includes **MiniMaxH3_REF2VA** for H3 video to video,
 **MiniMaxH3_LipSync** for lip-sync and **MiniMaxH3_TFL2VA** for native H3.
 Choose the preset, then select your installed diffusion model, CLIP encoder,
@@ -402,7 +408,7 @@ calibrate sharpness and passes the patched model through the existing PIPE.
 Keep the model's usual sampler and scheduler. Bypass any separate LCS sharpness
 patch on that path to avoid applying it twice.
 
-| Control | Redmoss default | Behavior |
+| Control | LCS widget default | Behavior |
 | --- | ---: | --- |
 | Strength | 0.7 | Positive values sharpen and negative values soften. The range is −5 to 5. Zero skips the patch and calibration. |
 | Start step | 0 | First affected step, counting from zero. |
